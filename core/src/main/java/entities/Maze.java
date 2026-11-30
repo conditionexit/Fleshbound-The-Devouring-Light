@@ -53,6 +53,7 @@ public class Maze {
     private TiledMap map;
     private OrthogonalTiledMapRenderer renderer;
     private TiledMapTileLayer walls, decor;
+    public Rectangle exitArea;
     private int[] groundLayers;
 
     // removed the final keyword from variables because they stay null when TMX map fails to load
@@ -108,6 +109,11 @@ public class Maze {
                     Rectangle bounds = trapObject.getRectangle();
                     traps.add(new Trap(bounds.x, bounds.y, bounds.width, bounds.height,
                         Trap.DEFAULT_DAMAGE, Trap.DEFAULT_COOLDOWN));
+                }
+
+                if ("exit".equals(o.getName())
+                    && o instanceof RectangleMapObject exitObject) {
+                    exitArea = new Rectangle(exitObject.getRectangle());
                 }
 
                 if ("enemy".equals(type)) {

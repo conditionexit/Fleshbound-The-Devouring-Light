@@ -19,7 +19,7 @@ public final class MenuScreen extends UiScreen {
 
     @Override
     protected String title() {
-        return "NO-VACANCY";
+        return "Fleshbound\n-The-Devouring-Light";
     }
 
     @Override

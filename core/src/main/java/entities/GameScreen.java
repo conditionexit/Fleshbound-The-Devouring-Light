@@ -12,6 +12,7 @@ import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.utils.Array;
 import com.badlogic.gdx.utils.viewport.FitViewport;
 import com.badlogic.gdx.utils.viewport.Viewport;
+import com.badlogic.gdx.math.Rectangle;
 
 import java.util.function.IntPredicate;
 
@@ -181,14 +182,21 @@ public class GameScreen extends ScreenAdapter {
      *
      * @param dt frame delta time in seconds
      */
-    private void updateSimulation(float dt){
+
+    private void updateSimulation(float dt) {
         if (Gdx.input.isKeyJustPressed(Input.Keys.R)) restartLevel();
+
         player.update(dt);
         updateEnemies(dt);
         updateTraps(dt);
         collectItems();
 
-        if (player.isDead()) restartLevel();
+        if (player.isDead()) {
+            restartLevel();
+            return;
+        }
+
+        checkExit();
     }
 
     private void updateEnemies(float dt) {
@@ -261,6 +269,24 @@ public class GameScreen extends ScreenAdapter {
         float dx = player.x + Player.W / 2 - x;
         float dy = player.y + Player.H / 2 - y;
         return dx * dx + dy * dy < 24f * 24f;
+    }
+
+    private void checkExit() {
+        if (player.isDead()) return;
+        if (key == null || !key.isCollected()) return;
+        if (maze.exitArea == null) return;
+
+        Rectangle playerBounds = new Rectangle(
+            player.x + Player.HITBOX_OFFSET_X,
+            player.y + Player.HITBOX_OFFSET_Y,
+            Player.HITBOX_WIDTH,
+            Player.HITBOX_HEIGHT
+        );
+
+        if (maze.exitArea.overlaps(playerBounds)) {
+            game.save().completeLevel(game.currentLevel());
+            game.nextLevel();
+        }
     }
 
     /**
