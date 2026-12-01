@@ -25,7 +25,7 @@ import com.badlogic.gdx.utils.Array;
  * <p>The map supplies named {@code ground}, {@code walls}, {@code decor}, and
  * {@code objects} layers. Ground is rendered by the tiled-map renderer before
  * sprites, while walls and decor are drawn one row at a time by
- * {@link #drawRow(SpriteBatch, int)}. This ordering lets {@link Main} place
+ * {@link #drawRow(SpriteBatch, int)}. This ordering lets {@link GameScreen} place
  * players and enemies between rows, which gives tall wall tiles a natural
  * foreground effect. The objects layer contributes player and enemy spawn
  * locations and key positions in the TMX file's world-pixel coordinate
@@ -53,6 +53,7 @@ public class Maze {
     private TiledMap map;
     private OrthogonalTiledMapRenderer renderer;
     private TiledMapTileLayer walls, decor;
+    public Rectangle exitArea;
     private int[] groundLayers;
 
     // removed the final keyword from variables because they stay null when TMX map fails to load
@@ -110,6 +111,11 @@ public class Maze {
                         Trap.DEFAULT_DAMAGE, Trap.DEFAULT_COOLDOWN));
                 }
 
+                if ("exit".equals(o.getName())
+                    && o instanceof RectangleMapObject exitObject) {
+                    exitArea = new Rectangle(exitObject.getRectangle());
+                }
+
                 if ("enemy".equals(type)) {
                     enemySpawns.add(new Vector2(ox, oy));
                 }
@@ -129,7 +135,7 @@ public class Maze {
             loaded = true;
 
         }catch(RuntimeException e) {
-            // Mark the maze unusable; Main.render() will leave the window black.
+            // Mark the maze unusable; GameScreen.render(float) will leave the window black.
             loaded = false;
 
             // Print the actual missing-file or malformed-map error to the console.
@@ -245,7 +251,7 @@ public class Maze {
     /**
      * Draws one wall row followed by the matching decor row.
      *
-     * <p>{@link Main} calls this while iterating rows from top to bottom and
+     * <p>{@link GameScreen} calls this while iterating rows from top to bottom and
      * inserts sprites at their corresponding rows. Drawing these opaque or
      * foreground tiles after a sprite in the same row allows them to occlude
      * the sprite where appropriate.</p>
@@ -337,6 +343,15 @@ public class Maze {
      * {@link Animation} expects seconds, so the first interval is converted.
      * This assumes the source animated tile supplies at least one frame and
      * one interval, as produced by the game's tileset.</p>
+     *
+     * <p>For example, {@code animation("chirurgeons", 3)} finds the named
+     * tileset and its local tile 3, whose definition lists frames 0 through 3.
+     * Adding firstGid converts that local tile ID to the map-wide tile ID.
+     * The frame pictures are collected in order and used to make a loop.</p>
+     *
+     * <p>All intervals in these walking definitions are equal (120 ms).
+     * Dividing by 1000 converts that to 0.12 seconds per picture. The returned
+     * animation shares map-owned textures; callers must not dispose them.</p>
      *
      * @param tilesetName name of the TMX tileset containing the animated tile
      * @param localId tile identifier relative to that tileset

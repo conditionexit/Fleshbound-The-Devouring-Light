@@ -1,22 +1,19 @@
 package entities;
 
-import com.badlogic.gdx.graphics.Texture;
+import com.badlogic.gdx.graphics.g2d.Animation;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.graphics.g2d.TextureRegion;
+import com.badlogic.gdx.math.Vector2;
 
 /**
- * A maze-bound hostile character that pursues the player within a limited
- * detection radius and otherwise returns to its original spawn location.
+ * A Chirurgeons enemy that chases a nearby player and otherwise returns home.
  *
- * <p>Each enemy shares a texture supplied and owned by {@link Main}; it must
- * therefore not dispose that texture. Movement uses Euclidean distance to
- * produce a direction vector of unit length, then limits one frame's travel
- * to the remaining distance to avoid overshooting its target. Like
- * {@link Player}, it uses a smaller collision hitbox, short movement
- * substeps, and independent axis checks so collision remains reliable and
- * permits sliding along walls.</p>
+ * <p>Walking uses four animations from {@code assets/chirurgeons.tsx}.
+ * Each animation contains four pictures from the sprite sheet. The enemy
+ * chooses a direction, advances a timer, and draws the picture for that time.</p>
  *
- * @see Player
- * @see Maze
+ * <p>Each enemy has its own direction and timer. The picture textures belong
+ * to the map and are shared, so enemies do not need a dispose method.</p>
  */
 public class Enemy {
     public static final float W = 32f, H = 58f;     // sprite size
@@ -27,85 +24,77 @@ public class Enemy {
 
     public float x, y;                              // sprite bottom-left
     private final float homeX, homeY;
-    private final Texture tex;                      // shared texture, owned (and disposed) by Main
+    /** Walking loops indexed as 0 down, 1 left, 2 right, and 3 up. */
+    @SuppressWarnings("unchecked")
+    private final Animation<TextureRegion>[] walk = new Animation[4];
+    /** Index of the facing direction; kept when the enemy stops moving. */
+    private int dir = 0; // 0 down, 1 left, 2 right, 3 up
+    /** Seconds spent walking since the last stop; used to select a frame. */
+    private float stateTime;
 
 
     // For initial testing, we are using a rectangle slightly narrower than the sprite
-    private static final float HB_X = 6f;
-    private static final float HB_Y = 6f;
-    private static final float HB_W = 20f;
-    private static final float HB_H = 46f;
+    private static final float HITBOX_OFFSET_X = 6f;
+    private static final float HITBOX_OFFSET_Y = 6f;
+    private static final float HITBOX_WIDTH = 20f;
+    private static final float HITBOX_HEIGHT = 46f;
 
     /**
-     * Creates an enemy at its home position.
+     * Places an enemy at its home position and obtains its four walking loops.
      *
-     * @param x initial sprite bottom-left x-coordinate; also the x-coordinate
-     *          to which the enemy returns when the player is out of range
-     * @param y initial sprite bottom-left y-coordinate; also the y-coordinate
-     *          to which the enemy returns when the player is out of range
-     * @param tex shared texture used to render this enemy; ownership remains
-     *            with the caller, normally {@link Main}
-     * @param maze maze used for hitbox collision checks
+     * <p>The tileset numbers 3, 7, 11, and 15 identify animation definitions,
+     * not frame counts. For example, tile 3 lists frames 0, 1, 2, and 3 for
+     * walking down. Each frame lasts 120 milliseconds, or 0.12 seconds.</p>
+     *
+     * @param x starting sprite bottom-left x-coordinate in world pixels
+     * @param y starting sprite bottom-left y-coordinate in world pixels
+     * @param maze loaded maze containing the chirurgeons tileset and walls
      */
-    public Enemy(float x, float y, Texture tex, Maze maze) {
+    public Enemy(float x, float y, Maze maze) {
         this.x = x;
         this.y = y;
         this.homeX = x;
         this.homeY = y;
-        this.tex = tex;
         this.maze = maze;
+
+        // Each four-frame walking loop is defined in chirurgeons.tsx.
+        walk[0] = maze.animation("chirurgeons", 3);    // direction down
+        walk[1] = maze.animation("chirurgeons", 7);    // direction left
+        walk[2] = maze.animation("chirurgeons", 11);   // direction right
+        walk[3] = maze.animation("chirurgeons", 15);   // direction up
     }
 
-    /**
-     * Computes the Euclidean distance from this enemy's sprite origin to a
-     * world position.
-     *
-     * <p>The same distance is used for detection, stopping thresholds, and
-     * normalization of a movement direction, ensuring those decisions use a
-     * consistent measure.</p>
-     *
-     * @param px target x-coordinate in world pixels
-     * @param py target y-coordinate in world pixels
-     * @return straight-line distance to the target, in world pixels
-     */
+    /** Returns the distance from the enemy to a position. */
     public float distanceTo(float px, float py) {
         float dx = px - x, dy = py - y;
         return (float) Math.sqrt(dx * dx + dy * dy);
     }
 
-    /**
-     * Tests whether the enemy's narrower collision hitbox may occupy a
-     * proposed sprite position.
-     *
-     * @param px proposed sprite bottom-left x-coordinate
-     * @param py proposed sprite bottom-left y-coordinate
-     * @return {@code true} if the hitbox fits inside the maze without touching
-     *         a wall tile
-     */
+    /** Checks whether the enemy hitbox fits at this position. */
     private boolean free(float px, float py) {
         return maze.isAreaFree(
-            px + HB_X,
-            py + HB_Y,
-            HB_W,
-            HB_H
+            px + HITBOX_OFFSET_X,
+            py + HITBOX_OFFSET_Y,
+            HITBOX_WIDTH,
+            HITBOX_HEIGHT
         );
     }
 
     /**
-     * Updates chase or return-to-home movement for one frame.
+     * Moves toward the player when nearby, or toward the spawn when far away.
      *
-     * <p>If the player is closer than {@link #CHASE_RANGE}, the enemy moves
-     * toward the player but stops inside {@link #STOP_DIST}. The stopping
-     * distance prevents jitter and repeated attempts to occupy the exact same
-     * point. When the player leaves the detection range, the enemy instead
-     * returns to its recorded home position, with a small tolerance to avoid
-     * imperceptible correction movement at the destination.</p>
+     * <p>The position is saved before movement. Subtracting that old position
+     * afterward gives the actual movement, including any wall sliding. This
+     * lets the walking animation face the way the enemy really travelled.</p>
      *
-     * @param dt elapsed time since the previous frame, in seconds
-     * @param playerX player's sprite-origin x-coordinate in world pixels
-     * @param playerY player's sprite-origin y-coordinate in world pixels
+     * @param dt time since the previous update, in seconds
+     * @param playerX player x-coordinate used as the chase target
+     * @param playerY player y-coordinate used as the chase target
      */
     public void update(float dt, float playerX, float playerY) {
+        float oldX = x;
+        float oldY = y;
+
         float d = distanceTo(playerX, playerY);
         if (d < CHASE_RANGE) {
             if (d > STOP_DIST) {
@@ -117,64 +106,79 @@ public class Enemy {
                 moveToward(homeX, homeY, dHome, dt);
             }
         }
+
+        updateAnimation(dt, x - oldX, y - oldY);
     }
 
     /**
-     * Moves toward a target while respecting speed, collision, and the
-     * remaining straight-line distance.
+     * Chooses the walking direction and advances the animation clock.
      *
-     * <p>The per-frame travel is capped at {@code dist}, which prevents a
-     * large delta time from carrying the enemy past the target. The resulting
-     * vector is split into eight-pixel increments, then each x and y
-     * component is accepted independently when its hitbox remains free.</p>
+     * <p>No movement resets the clock to zero, displaying the first frame of
+     * the current direction. An axis must have at least 20 percent more
+     * movement to take over the facing direction. Near a diagonal, the enemy
+     * keeps its previous axis, avoiding rapid changes between two views.
+     * Negative x is left, positive x is right, negative y is down, and positive
+     * y is up. {@link Math#abs(float)} compares distances without signs.</p>
      *
-     * @param tx target x-coordinate in world pixels
-     * @param ty target y-coordinate in world pixels
-     * @param dist already-computed Euclidean distance to the target
-     * @param dt elapsed time since the previous frame, in seconds
+     * <p>Adding dt advances the clock in seconds. The looping animation uses
+     * that time to select a frame and starts again after the fourth frame.</p>
+     *
+     * @param dt elapsed time in seconds
+     * @param dx actual horizontal movement during this update
+     * @param dy actual vertical movement during this update
      */
+    private void updateAnimation(float dt, float dx, float dy) {
+        if (dx == 0 && dy == 0) {
+            stateTime = 0;
+            return;
+        }
+
+        // Keep the previous axis near diagonals so the picture does not flicker.
+        boolean horizontal = dir == 1 || dir == 2;
+        if (Math.abs(dx) > Math.abs(dy) * 1.2f) {
+            horizontal = true;
+        } else if (Math.abs(dy) > Math.abs(dx) * 1.2f) {
+            horizontal = false;
+        }
+
+        if (horizontal) {
+            if (dx < 0) dir = 1; // left
+            else dir = 2;        // right
+        } else {
+            if (dy < 0) dir = 0; // down
+            else dir = 3;        // up
+        }
+
+        stateTime += dt;
+    }
+
+    /** Moves in small steps to prevent crossing walls and allow sliding. */
     private void moveToward(float tx, float ty, float dist, float dt) {
         if (dist <= 0f) return;
 
         float movement = Math.min(SPEED * dt, dist);
-
-        float dx = (tx - x) / dist * movement;
-        float dy = (ty - y) / dist * movement;
-
-        float maxStep = 8f;
-
-        int steps = Math.max(
-            1,
-            (int) Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) / maxStep)
-        );
-
-        float stepX = dx / steps;
-        float stepY = dy / steps;
-
-        for (int i = 0; i < steps; i++) {
-            if (free(x + stepX, y)) x += stepX;
-            if (free(x, y + stepY)) y += stepY;
-        }
+        Vector2 delta = Movement.scaleDirection(tx - x, ty - y, movement);
+        Vector2 next = Movement.moveWithSlide(x, y, delta.x, delta.y, this::free);
+        x = next.x;
+        y = next.y;
     }
 
-    /**
-     * Returns the row used to interleave this enemy with maze rows during
-     * drawing.
-     *
-     * @param tileHeight height of a maze tile in world pixels
-     * @return zero-based row containing the enemy sprite origin
-     */
+    /** Returns the map row used for drawing. */
     public int row(float tileHeight) {
         return (int) (y / tileHeight);
     }
 
     /**
-     * Draws this enemy with the shared texture.
+     * Draws one picture from the selected walking loop at the enemy position.
      *
-     * @param batch active sprite batch configured with the game camera's
-     *              projection matrix
+     * <p>{@code walk[dir]} selects a direction. Its {@code getKeyFrame}
+     * method selects a picture using stateTime. W and H control the displayed
+     * size, independently of the picture's size in the sprite sheet.</p>
+     *
+     * @param batch active sprite batch using the world camera projection
      */
     public void draw(SpriteBatch batch) {
-        batch.draw(tex, x, y, W, H);
+        // batch.draw(tex, x, y, W, H); // Old static enemy drawing.
+        batch.draw(walk[dir].getKeyFrame(stateTime), x, y, W, H);
     }
 }
