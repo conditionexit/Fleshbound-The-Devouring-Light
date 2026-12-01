@@ -178,7 +178,7 @@
   <object id="27" name="enemy_1" type="enemy" x="427.867" y="934.146">
    <point/>
   </object>
-  <object id="35" name="potion_1" type="potion" x="801.766" y="189.58">
+  <object id="35" name="potion_1" type="potion" x="804.433" y="168.247">
    <point/>
   </object>
   <object id="32" name="exit" x="66.3333" y="56.6666" width="94" height="94.6667"/>
