@@ -7,6 +7,7 @@ import com.badlogic.gdx.graphics.GL20;
 import com.badlogic.gdx.graphics.OrthographicCamera;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.utils.Array;
@@ -33,6 +34,8 @@ public class GameScreen extends ScreenAdapter {
     Array<Enemy> enemies = new Array<>();
     Key key;
     Texture keyTexture;
+    private Texture arrowTexture;
+    private TextureRegion arrowRegion;
     Potion potion;
     Texture potionTexture;
     private TrapRenderer trapRenderer;
@@ -71,6 +74,11 @@ public class GameScreen extends ScreenAdapter {
 
         player = new Player(maze);
         player.setSfxVolume(game.audio().sfxVolume());
+        if (maze.exitArea != null) {
+            arrowTexture = new Texture("arrow.png");
+            arrowTexture.setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest);
+            arrowRegion = new TextureRegion(arrowTexture);
+        }
         trapRenderer = new TrapRenderer();
 
         if (maze.keySpawns.size > 0) {
@@ -129,6 +137,7 @@ public class GameScreen extends ScreenAdapter {
         maze.renderGround(camera);
 
         renderWorld();
+        drawGateArrow();
 
         hud.draw(batch, player.getLives(), Player.MAX_LIVES, key != null && key.isCollected());
     }
@@ -163,6 +172,28 @@ public class GameScreen extends ScreenAdapter {
             maze.drawRow(batch, row);
         }
 
+        batch.end();
+    }
+
+    /** Draws a visible compass arrow above the player, pointing toward the gate. */
+    private void drawGateArrow() {
+        if (arrowTexture == null) return;
+
+        float targetX = maze.exitArea.x + maze.exitArea.width / 2f;
+        float targetY = maze.exitArea.y + maze.exitArea.height / 2f;
+        float playerX = player.x + Player.W / 2f;
+        float playerY = player.y + Player.H / 2f;
+        float angle = (float) Math.toDegrees(Math.atan2(targetY - playerY, targetX - playerX));
+        float size = 18f;
+        float rotation = angle - 90f; // arrow.png points up when unrotated
+
+        batch.setProjectionMatrix(camera.combined);
+        batch.begin();
+        batch.setColor(1f, 1f, 1f, 0.7f);
+        batch.draw(arrowRegion,
+            playerX - size / 2f, player.y + Player.H + 2f,
+            size / 2f, 0f, size, size, 1f, 1f, rotation);
+        batch.setColor(1f, 1f, 1f, 1f);
         batch.end();
     }
 
@@ -295,6 +326,7 @@ public class GameScreen extends ScreenAdapter {
         if (player != null) player.dispose();
         if (batch != null) batch.dispose();
         if (keyTexture != null) keyTexture.dispose();
+        if (arrowTexture != null) arrowTexture.dispose();
         if (hud != null) hud.dispose();
         if (trapRenderer != null) trapRenderer.dispose();
         if(potionTexture != null) potionTexture.dispose();
