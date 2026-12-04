@@ -2,6 +2,7 @@ package entities;
 
 import com.badlogic.gdx.Game;
 import com.badlogic.gdx.Screen;
+import display.DisplaySettings;
 import entities.menu.AudioManager;
 import entities.menu.LevelRegistry;
 import entities.menu.LevelSelectScreen;
@@ -10,44 +11,34 @@ import entities.menu.SaveData;
 import entities.menu.SettingsScreen;
 
 /**
- * Application entry point and screen flow: main menu, level select, settings and the
- * actual gameplay ({@link GameScreen}).
+ * The start of the game. It switches between the screens: main menu, level
+ * select, settings and the game itself ({@link GameScreen}).
  *
- * <p>Screen changes are queued and applied at the start of the next frame, so a screen
- * can safely request a change from inside its own {@code render} without being
- * disposed while it is still drawing. The previous screen is disposed after the switch.
- * The {@link AudioManager} and {@link SaveData} live as long as the application and
- * are shared by every screen, so music keeps playing between menu and game.</p>
- *
- * <p>Level switching: the game remembers which level is running ({@link #currentLevel()})
- * and advances after the player reaches the exit.</p>
- *
- * @see GameScreen
+ * <p>The music (AudioManager) and save file (SaveData) are made once here and
+ * shared by all screens, so the music keeps playing when the screen changes.</p>
  */
 public class Main extends Game {
     private AudioManager audio;
     private SaveData save;
-    private Screen pending;
+    private Screen pending; // the screen we switch to at the start of the next frame
 
-    /** Index in {@link LevelRegistry} of the level being played, or -1 when in a menu. */
+    // Number of the level being played, or -1 when we are in a menu.
     private int currentLevel = -1;
 
     @Override
     public void create() {
-        display.DisplaySettings.load();
+        DisplaySettings.load();
         audio = new AudioManager();
         save = new SaveData();
         audio.playMusic();
         showMenu();
     }
 
-    /** @return shared audio settings and music */
     public AudioManager audio() { return audio; }
 
-    /** @return shared save data */
     public SaveData save() { return save; }
 
-    // ---------------------------------------------------------- navigation
+    // ---------- going to other screens ----------
 
     public void showMenu() {
         currentLevel = -1;
@@ -63,17 +54,17 @@ public class Main extends Game {
         queue(new SettingsScreen(this));
     }
 
-    /** "Start Game": begins at the first level. Unlocked levels are kept. */
+    /** "START GAME" button: starts from level 1. */
     public void startNewGame() {
         startLevel(0);
     }
 
-    /** "Continue": reopens the level the player last started. */
+    /** "CONTINUE" button: opens the level the player played last. */
     public void continueGame() {
         startLevel(save.lastLevel());
     }
 
-    /** Starts the level at {@code index} in {@link LevelRegistry} and remembers it for "Continue". */
+    /** Starts level number {@code index} and saves it for "CONTINUE". */
     public void startLevel(int index) {
         if (!LevelRegistry.isValid(index)) return;
         currentLevel = index;
@@ -81,33 +72,35 @@ public class Main extends Game {
         queue(new GameScreen(this, LevelRegistry.get(index).file));
     }
 
-    // ------------------------------------------------------ level switcher
-
-    /** @return index of the running level, or -1 if no level is running */
     public int currentLevel() { return currentLevel; }
 
-    /** Goes to the next level, or back to level select after the last one. */
+    /** Goes to the next level, or to level select after the last level. */
     public void nextLevel() {
         if (currentLevel >= 0 && LevelRegistry.isValid(currentLevel + 1)) startLevel(currentLevel + 1);
         else showLevelSelect();
     }
 
+    /**
+     * We do not switch screens right away. A button click happens inside the
+     * old screen's render(), and deleting that screen while it is still
+     * drawing would crash. So we remember the new screen and switch in render().
+     */
     private void queue(Screen next) {
-        if (pending != null) pending.dispose();   // a second request in one frame replaces the first
+        if (pending != null) pending.dispose(); // two requests in one frame: the last one wins
         pending = next;
     }
 
-    // ----------------------------------------------------------- lifecycle
+    // ---------- libGDX methods ----------
 
     @Override
     public void render() {
         if (pending != null) {
             Screen old = getScreen();
-            setScreen(pending);   // hides the old screen, shows and resizes the new one
+            setScreen(pending); // calls hide() on the old screen and show() on the new one
             pending = null;
             if (old != null) old.dispose();
         }
-        super.render();
+        super.render(); // draws the current screen
     }
 
     @Override

@@ -6,13 +6,9 @@ import com.badlogic.gdx.audio.Music;
 import com.badlogic.gdx.math.MathUtils;
 
 /**
- * Owns the background music and the player's volume settings.
+ * Plays the background music and keeps the volume settings (master, music, sfx
+ * and mute). Values are saved with libGDX Preferences so they stay after restarting.
  *
- * <p>Three channels are exposed: Master, Music and SFX (each 0..1) plus a mute
- * switch. Music is applied live to the playing track. Sound effects (currently the
- * footsteps in {@code entities.Player}) read {@link #sfxVolume()} and apply it
- * themselves, because libGDX {@code Sound} instances are owned by their users.
- * Settings are saved with libGDX {@link Preferences}, so they persist across sessions.</p>
  * @author zarifa
  */
 public final class AudioManager {
@@ -33,9 +29,7 @@ public final class AudioManager {
         muted = prefs.getBoolean("muted", false);
     }
 
-    // ---------------------------------------------------------------- music
-
-    /** Starts the looping background track if it is not already playing. Safe to call repeatedly. */
+    /** Starts the looping music if it is not already playing. */
     public void playMusic() {
         try {
             if (track == null) {
@@ -45,7 +39,7 @@ public final class AudioManager {
             applyMusicVolume();
             if (!track.isPlaying()) track.play();
         } catch (RuntimeException e) {
-            // Missing or unreadable file: keep the game running without music.
+            // If the file is missing, print the error and let the game run without music.
             Gdx.app.error("AudioManager", "Could not play music: " + MUSIC_FILE, e);
             if (track != null) {
                 track.dispose();
@@ -58,14 +52,12 @@ public final class AudioManager {
         if (track != null) track.setVolume(musicVolume());
     }
 
-    // -------------------------------------------------------------- volumes
-
-    /** @return the volume the music is actually played at (master x music, 0 when muted) */
+    /** Actual music volume (master * music, or 0 when muted). */
     public float musicVolume() {
         return muted ? 0f : master * music;
     }
 
-    /** @return the volume sound effects should be played at (master x sfx, 0 when muted) */
+    /** Actual sound-effect volume (master * sfx, or 0 when muted). */
     public float sfxVolume() {
         return muted ? 0f : master * sfx;
     }
@@ -94,9 +86,7 @@ public final class AudioManager {
         applyMusicVolume();
     }
 
-    // ---------------------------------------------------------- persistence
-
-    /** Writes the current settings to disk. */
+    /** Writes the current volume settings to disk. */
     public void save() {
         prefs.putFloat("master", master);
         prefs.putFloat("music", music);
@@ -105,7 +95,7 @@ public final class AudioManager {
         prefs.flush();
     }
 
-    /** Saves the settings and releases the music stream. */
+    /** Saves the settings and frees the music file. */
     public void dispose() {
         save();
         if (track != null) {

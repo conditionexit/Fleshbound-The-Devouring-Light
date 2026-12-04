@@ -2,26 +2,26 @@ package display;
 
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Graphics;
-import com.badlogic.gdx.Input;
 import com.badlogic.gdx.Preferences;
 
 /**
- * Window resolution and fullscreen state, saved in {@link Preferences}.
+ * Window size and fullscreen setting. They are saved with libGDX
+ * Preferences (a small file on the computer), so they are remembered next time.
  *
- * <p>Call {@link #load()} then {@link #apply()} once at startup (for example
- * at the end of {@code create()}). A settings screen can call
- * {@link #setMode(int)} and {@link #setFullscreen(boolean)}; until that UI
- * exists, {@link #handleHotkeys()} gives F10 (next resolution) and F11
- * (fullscreen) from any screen's {@code render()}.</p>
+ * <p>Everything is static because there is only one window.</p>
+ *
  * @author Fuad
  */
 public final class DisplaySettings {
 
-    /** A selectable windowed resolution. */
+    /** A window size, for example 1920 x 1080. */
     public static final class Mode {
         public final int w, h;
-        Mode(int w, int h) { this.w = w; this.h = h; }
-        public String label() { return w + " x " + h; }
+
+        Mode(int w, int h) {
+            this.w = w;
+            this.h = h;
+        }
     }
 
     public static final Mode[] MODES = {
@@ -35,16 +35,17 @@ public final class DisplaySettings {
     private static final String PREFS = "display";
     private static final int DEFAULT_MODE = 2;   // 1920 x 1080
 
-    private static int modeIndex = DEFAULT_MODE;
+    private static int modeIndex = DEFAULT_MODE; // which entry of MODES we use
     private static boolean fullscreen = false;
 
-    private DisplaySettings() {}
+    private DisplaySettings() {
+    }
 
-    /** Reads the saved resolution and fullscreen flag (call before {@link #apply()}). */
+    /** Reads the saved settings. Only changes the window if something was saved before. */
     public static void load() {
         Preferences p = Gdx.app.getPreferences(PREFS);
         int i = p.getInteger("mode", DEFAULT_MODE);
-        modeIndex = (i >= 0 && i < MODES.length) ? i : DEFAULT_MODE;
+        modeIndex = (i >= 0 && i < MODES.length) ? i : DEFAULT_MODE; // ignore broken values
         fullscreen = p.getBoolean("fullscreen", false);
         if (p.contains("mode") || p.contains("fullscreen")) apply();
     }
@@ -53,13 +54,13 @@ public final class DisplaySettings {
         Preferences p = Gdx.app.getPreferences(PREFS);
         p.putInteger("mode", modeIndex);
         p.putBoolean("fullscreen", fullscreen);
-        p.flush();
+        p.flush(); // flush() actually writes it to the file
     }
 
-    /** Applies the current settings to the window. */
+    /** Changes the real window to match the settings. */
     public static void apply() {
         if (fullscreen) {
-            Graphics.DisplayMode dm = Gdx.graphics.getDisplayMode();
+            Graphics.DisplayMode dm = Gdx.graphics.getDisplayMode(); // the monitor's own resolution
             Gdx.graphics.setFullscreenMode(dm);
         } else {
             Mode m = MODES[modeIndex];
@@ -67,11 +68,10 @@ public final class DisplaySettings {
         }
     }
 
-    public static int getModeIndex()  { return modeIndex; }
     public static boolean isFullscreen() { return fullscreen; }
-    public static Mode current()      { return MODES[modeIndex]; }
+    public static Mode current()         { return MODES[modeIndex]; }
 
-    /** Selects a windowed resolution by index into {@link #MODES} and applies it. */
+    /** Uses window size number {@code index} from MODES, then applies and saves it. */
     public static void setMode(int index) {
         if (index < 0 || index >= MODES.length) return;
         modeIndex = index;
@@ -80,21 +80,14 @@ public final class DisplaySettings {
         save();
     }
 
-    /** Switches between fullscreen and the saved windowed resolution. */
     public static void setFullscreen(boolean on) {
         fullscreen = on;
         apply();
         save();
     }
 
-    /** Cycles to the next windowed resolution. */
+    /** Goes to the next window size; after the last one it starts again from the first. */
     public static void nextMode() {
         setMode((modeIndex + 1) % MODES.length);
-    }
-
-    /** Temporary keyboard control: F10 = next resolution, F11 = fullscreen toggle. */
-    public static void handleHotkeys() {
-        if (Gdx.input.isKeyJustPressed(Input.Keys.F11)) setFullscreen(!fullscreen);
-        else if (Gdx.input.isKeyJustPressed(Input.Keys.F10)) nextMode();
     }
 }

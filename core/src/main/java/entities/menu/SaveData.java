@@ -4,13 +4,10 @@ import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Preferences;
 
 /**
- * Persistent player progress, stored with libGDX {@link Preferences}.
+ * Saves the player's progress using libGDX Preferences (a small file on disk).
+ * It stores two numbers: the last level played (for CONTINUE) and the highest
+ * unlocked level (for SELECT LEVEL).
  *
- * <p>Two values are kept: the level the player last started ({@code lastLevel}, used
- * by "Continue") and the highest unlocked level index ({@code highestUnlocked}, used
- * by the level-select screen).</p>
- *
- * <p>On desktop the file lives in the user's home folder under {@code .prefs/}.</p>
  * @author zarifa
  */
 public final class SaveData {
@@ -20,27 +17,26 @@ public final class SaveData {
 
     private final Preferences prefs = Gdx.app.getPreferences(PREFS_NAME);
 
-    /** @return true once the player has started at least one level */
+    /** True if the player has already started a level before. */
     public boolean hasSave() {
         return LevelRegistry.isValid(prefs.getInteger(KEY_LAST, -1));
     }
 
-    /** @return index of the level "Continue" should open (always a valid index) */
+    /** The level CONTINUE will open. */
     public int lastLevel() {
         return clamp(prefs.getInteger(KEY_LAST, 0));
     }
 
-    /** @return index of the highest level the player may select */
+    /** The highest level number that is unlocked. */
     public int highestUnlocked() {
         return clamp(prefs.getInteger(KEY_UNLOCKED, 0));
     }
 
-    /** @return true if the level at {@code index} may be selected */
     public boolean isUnlocked(int index) {
         return index <= highestUnlocked();
     }
 
-    /** Remembers that the player entered a level, so "Continue" can resume it. */
+    /** Saves which level the player entered so CONTINUE can reopen it later. */
     public void recordStarted(int index) {
         if (!LevelRegistry.isValid(index)) return;
         if (prefs.getInteger(KEY_LAST, -1) == index) return;
@@ -48,10 +44,7 @@ public final class SaveData {
         prefs.flush();
     }
 
-    /**
-     * Marks a level as finished: unlocks the next level (if any) and makes it the
-     * "Continue" target.
-     */
+    /** Unlocks the next level and sets it as the new CONTINUE level. */
     public void completeLevel(int index) {
         int next = clamp(index + 1);
         prefs.putInteger(KEY_UNLOCKED, Math.max(highestUnlocked(), next));
@@ -59,6 +52,7 @@ public final class SaveData {
         prefs.flush();
     }
 
+    /** Keeps a level number between 0 and the last level. */
     private static int clamp(int index) {
         return Math.max(0, Math.min(index, LevelRegistry.count() - 1));
     }

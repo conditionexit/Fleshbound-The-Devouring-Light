@@ -2,6 +2,7 @@ package entities.menu;
 
 import entities.Main;
 
+/** Shows all levels. Locked levels are grey and cannot be clicked. */
 public final class LevelSelectScreen extends UiScreen {
     public LevelSelectScreen(Main game) {
         super(game, "SELECT LEVEL");
@@ -13,6 +14,6 @@ public final class LevelSelectScreen extends UiScreen {
             if (!unlocked) label += " (LOCKED)";
             addButton(label, unlocked, () -> game.startLevel(index));
         }
-        addButton("BACK", game::showMenu);
+        addButton("BACK", () -> game.showMenu());
     }
 }
