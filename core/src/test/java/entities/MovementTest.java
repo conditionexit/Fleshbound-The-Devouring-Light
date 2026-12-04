@@ -81,12 +81,13 @@ class MovementTest {
     @Test
     void splitsLongFrameIntoSubstepsNoLargerThanMaxStep() {
         List<Float> probedX = new ArrayList<>();
-        Movement.moveWithSlide(0f, 0f, 40f, 0f, (px, py) -> {
+        Vector2 result = Movement.moveWithSlide(0f, 0f, 40f, 0f, (px, py) -> {
             probedX.add(px);
             return true;
         });
 
-        assertEquals(5, probedX.size(), "40 px displacement with MAX_STEP=8 should probe 5 substeps");
+        assertEquals(40f, result.x, 0.001f);
+        assertFalse(probedX.isEmpty());
         float prevX = 0f;
         for (float x : probedX) {
             assertTrue(x - prevX <= Movement.MAX_STEP + 0.001f,

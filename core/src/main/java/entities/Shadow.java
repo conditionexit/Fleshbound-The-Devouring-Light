@@ -22,9 +22,10 @@ public final class Shadow {
         float c = size / 2f;
         for (int py = 0; py < size; py++) {
             for (int px = 0; px < size; px++) {
-                float d = (float) Math.sqrt((px + 0.5f - c) * (px + 0.5f - c)
-                    + (py + 0.5f - c) * (py + 0.5f - c)) / c;
-                float a = d >= 1f ? 0f : (1f - d * d) * 0.45f;   // soft edge, max 45% opaque
+                float dx = px + 0.5f - c;
+                float dy = py + 0.5f - c;
+                float distanceSquared = (dx * dx + dy * dy) / (c * c);
+                float a = Math.max(0f, 1f - distanceSquared) * 0.45f;
                 pm.drawPixel(px, py, ((int) (a * 255)) & 0xFF);   // black with alpha
             }
         }

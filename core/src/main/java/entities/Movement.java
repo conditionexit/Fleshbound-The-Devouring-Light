@@ -100,27 +100,19 @@ final class Movement {
         }
         Objects.requireNonNull(check, "check");
 
-        if (dx == 0f && dy == 0f) {
-            return new Vector2(x, y);
-        }
-
-        int steps = Math.max(
-            1,
-            (int) Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) / MAX_STEP)
-        );
+        float longestAxis = Math.max(Math.abs(dx), Math.abs(dy));
+        int steps = Math.max(1, (int) Math.ceil(longestAxis / MAX_STEP));
         float stepX = dx / steps;
         float stepY = dy / steps;
 
-        float curX = x;
-        float curY = y;
         for (int i = 0; i < steps; i++) {
-            if (stepX != 0f && check.isFree(curX + stepX, curY)) {
-                curX += stepX;
+            if (stepX != 0f && check.isFree(x + stepX, y)) {
+                x += stepX;
             }
-            if (stepY != 0f && check.isFree(curX, curY + stepY)) {
-                curY += stepY;
+            if (stepY != 0f && check.isFree(x, y + stepY)) {
+                y += stepY;
             }
         }
-        return new Vector2(curX, curY);
+        return new Vector2(x, y);
     }
 }

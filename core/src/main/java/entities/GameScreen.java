@@ -14,7 +14,6 @@ import com.badlogic.gdx.utils.viewport.FitViewport;
 import com.badlogic.gdx.utils.viewport.Viewport;
 import com.badlogic.gdx.math.Rectangle;
 
-import java.util.function.IntPredicate;
 
 /**
  * Runs the gameplay screen and draws the maze, characters and HUD.
@@ -37,8 +36,7 @@ public class GameScreen extends ScreenAdapter {
     Potion potion;
     Texture potionTexture;
     private TrapRenderer trapRenderer;
-    private IntPredicate trapDamageReceiver;
-    private boolean paused;
+    private final Rectangle playerBounds = new Rectangle();
     private boolean applicationPaused;
 
     private final Main game;
@@ -72,19 +70,19 @@ public class GameScreen extends ScreenAdapter {
         }
 
         player = new Player(maze);
-        trapDamageReceiver = amount -> player.takeTrapHit();
+        player.setSfxVolume(game.audio().sfxVolume());
         trapRenderer = new TrapRenderer();
 
         if (maze.keySpawns.size > 0) {
             Vector2 spawn = maze.keySpawns.first();
             key = new Key(spawn.x, spawn.y);
-            keyTexture = new Texture("key.png");
-            keyTexture.setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest);
         }
+        keyTexture = new Texture("key.png");
+        keyTexture.setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest);
 
-        if(maze.potionSpawns.size > 0){
-            Vector2 potionSpawn = maze.potionSpawns.first();
-            potion = new Potion(potionSpawn.x, potionSpawn.y);
+        if (maze.potionSpawns.size > 0) {
+            Vector2 spawn = maze.potionSpawns.first();
+            potion = new Potion(spawn.x, spawn.y);
             potionTexture = new Texture("potions/health potion 64 x 64.png");
             potionTexture.setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest);
         }
@@ -98,7 +96,7 @@ public class GameScreen extends ScreenAdapter {
             ));
         }
 
-        hud = new Hud(640, 500);
+        hud = new Hud(640, 500, keyTexture);
     }
     Hud  hud;
     /** Updates the viewport on window resize. */
@@ -117,21 +115,13 @@ public class GameScreen extends ScreenAdapter {
             return;
         }
 
-        // create() returned before constructing player/enemies/HUD.
+        // show() returned before constructing player/enemies/HUD.
         if (maze == null || !maze.isLoaded()) {
             return;
         }
 
-        float dt = Gdx.graphics.getDeltaTime();
-        player.setSfxVolume(game.audio().sfxVolume());
-
-        if (Gdx.input.isKeyJustPressed(Input.Keys.P)) {
-            paused = !paused;
-            if (paused) player.stopFootsteps();
-        }
-
-        if (!paused && !applicationPaused) {
-            updateSimulation(dt);
+        if (!applicationPaused) {
+            updateSimulation(delta);
         }
 
         updateCamera();
@@ -184,7 +174,6 @@ public class GameScreen extends ScreenAdapter {
      */
 
     private void updateSimulation(float dt) {
-        if (Gdx.input.isKeyJustPressed(Input.Keys.R)) restartLevel();
 
         player.update(dt);
         updateEnemies(dt);
@@ -207,9 +196,12 @@ public class GameScreen extends ScreenAdapter {
     }
 
     private void updateTraps(float dt) {
+        float feetX = player.x + Player.HITBOX_OFFSET_X;
+        float feetY = player.y + Player.HITBOX_OFFSET_Y;
         for (Trap trap : maze.traps) {
-            trap.update(dt, player.x + Player.HITBOX_OFFSET_X, player.y + Player.HITBOX_OFFSET_Y,
-                Player.HITBOX_WIDTH, Player.HITBOX_HEIGHT, trapDamageReceiver);
+            boolean hit = trap.update(dt, feetX, feetY,
+                Player.HITBOX_WIDTH, Player.HITBOX_HEIGHT, !player.isDead());
+            if (hit) player.takeTrapHit();
         }
     }
 
@@ -218,11 +210,11 @@ public class GameScreen extends ScreenAdapter {
      *
      * <p>The player is respawned, any collected key or consumed potion is
      * dropped back to its spawn point, and all traps have their cooldowns
-     * cleared. Null checks guard levels that have no key or potion.</p>
+     * cleared.</p>
      */
     private void restartLevel() {
         player.reset();
-        if (key != null) key.drop();        // levels are not required to contain a key or potion
+        if (key != null) key.drop();
         if (potion != null) potion.drop();
         for (Trap trap : maze.traps) trap.reset();
     }
@@ -272,11 +264,10 @@ public class GameScreen extends ScreenAdapter {
     }
 
     private void checkExit() {
-        if (player.isDead()) return;
         if (key == null || !key.isCollected()) return;
         if (maze.exitArea == null) return;
 
-        Rectangle playerBounds = new Rectangle(
+        playerBounds.set(
             player.x + Player.HITBOX_OFFSET_X,
             player.y + Player.HITBOX_OFFSET_Y,
             Player.HITBOX_WIDTH,
@@ -299,7 +290,7 @@ public class GameScreen extends ScreenAdapter {
      */
     @Override
     public void dispose() {
-        // A failed map load returns early from create(), so some fields can be null.
+        // A failed map load returns early from show(), so some fields can be null.
         if (maze != null) maze.dispose();
         if (player != null) player.dispose();
         if (batch != null) batch.dispose();

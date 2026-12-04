@@ -4,6 +4,7 @@ import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.OrthographicCamera;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.Animation;
+import com.badlogic.gdx.graphics.g2d.Sprite;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.maps.MapObject;
@@ -40,7 +41,6 @@ import com.badlogic.gdx.utils.Array;
  * @implNote Potion spawn loading added by Mahammad.
  * @see Player
  * @see Enemy
- * @see Potion
  */
 public class Maze {
     /**
@@ -55,6 +55,7 @@ public class Maze {
     private TiledMapTileLayer walls, decor;
     public Rectangle exitArea;
     private int[] groundLayers;
+    private final Sprite tileSprite = new Sprite();
 
     // removed the final keyword from variables because they stay null when TMX map fails to load
     private boolean loaded;
@@ -97,6 +98,10 @@ public class Maze {
             decor = (TiledMapTileLayer) map.getLayers().get("decor");
             groundLayers = new int[]{map.getLayers().getIndex("ground")};
 
+            if (walls == null || decor == null || groundLayers[0] < 0) {
+                throw new IllegalArgumentException("Missing ground, walls or decor layer");
+            }
+
             for (MapObject o : map.getLayers().get("objects").getObjects()) {
                 float ox = o.getProperties().get("x", Float.class);
                 float oy = o.getProperties().get("y", Float.class);
@@ -108,7 +113,7 @@ public class Maze {
                     }
                     Rectangle bounds = trapObject.getRectangle();
                     traps.add(new Trap(bounds.x, bounds.y, bounds.width, bounds.height,
-                        Trap.DEFAULT_DAMAGE, Trap.DEFAULT_COOLDOWN));
+                        Trap.DEFAULT_COOLDOWN));
                 }
 
                 if ("exit".equals(o.getName())
@@ -167,25 +172,6 @@ public class Maze {
     public float tileHeight()  { return walls.getTileHeight(); }
 
     // ---------- collision ----------
-
-    /**
-     * Tests point collision against the wall layer.
-     *
-     * <p>World coordinates are converted to tile coordinates by tile size.
-     * Points outside map bounds count as solid so callers cannot walk beyond
-     * the level merely because no wall cell exists there.</p>
-     *
-     * @param wx world x-coordinate in pixels
-     * @param wy world y-coordinate in pixels
-     * @return {@code true} when the point is outside the map or lies in a wall
-     *         cell
-     */
-    public boolean isSolid(float wx, float wy) {
-        int tx = (int) (wx / walls.getTileWidth());
-        int ty = (int) (wy / walls.getTileHeight());
-        if (wx < 0 || wy < 0 || tx >= walls.getWidth() || ty >= walls.getHeight()) return true;
-        return walls.getCell(tx, ty) != null;
-    }
 
     /**
      * Tests whether an axis-aligned rectangular hitbox is completely within
@@ -272,98 +258,42 @@ public class Maze {
      * @param row zero-based row in {@code layer}
      */
 
-    private final float[] verts = new float[20];
-
     private void drawLayerRow(SpriteBatch batch, TiledMapTileLayer layer, int row) {
-        float tw = layer.getTileWidth(), th = layer.getTileHeight();
-        float color = batch.getPackedColor();
-
+        tileSprite.setPackedColor(batch.getPackedColor());
         for (int col = 0; col < layer.getWidth(); col++) {
             TiledMapTileLayer.Cell cell = layer.getCell(col, row);
             if (cell == null) continue;
 
-            TextureRegion r = cell.getTile().getTextureRegion();
-            float x1 = col * tw, y1 = row * th;
-            float x2 = x1 + r.getRegionWidth(), y2 = y1 + r.getRegionHeight();
+            TextureRegion region = cell.getTile().getTextureRegion();
+            tileSprite.setRegion(region);
+            tileSprite.setBounds(col * layer.getTileWidth(), row * layer.getTileHeight(),
+                region.getRegionWidth(), region.getRegionHeight());
+            tileSprite.flip(cell.getFlipHorizontally(), cell.getFlipVertically());
 
-            float u1 = r.getU(), v1 = r.getV2(), u2 = r.getU2(), v2 = r.getV();
-
-            // vertex layout: x, y, color, u, v (5 floats each)
-            verts[0] = x1; verts[1] = y1; verts[2] = color; verts[3] = u1; verts[4] = v1;
-            verts[5] = x1; verts[6] = y2; verts[7] = color; verts[8] = u1; verts[9] = v2;
-            verts[10] = x2; verts[11] = y2; verts[12] = color; verts[13] = u2; verts[14] = v2;
-            verts[15] = x2; verts[16] = y1; verts[17] = color; verts[18] = u2; verts[19] = v1;
-
-            if (cell.getFlipHorizontally()) {
-                float t = verts[3]; verts[3] = verts[13]; verts[13] = t;
-                t = verts[8]; verts[8] = verts[18]; verts[18] = t;
+            int rotation = cell.getRotation();
+            if (rotation == TiledMapTileLayer.Cell.ROTATE_90) {
+                tileSprite.rotate90(false);
+            } else if (rotation == TiledMapTileLayer.Cell.ROTATE_180) {
+                tileSprite.flip(true, true);
+            } else if (rotation == TiledMapTileLayer.Cell.ROTATE_270) {
+                tileSprite.rotate90(true);
             }
-            if (cell.getFlipVertically()) {
-                float t = verts[4]; verts[4] = verts[14]; verts[14] = t;
-                t = verts[9]; verts[9] = verts[19]; verts[19] = t;
-            }
-
-            switch (cell.getRotation()) {
-                case TiledMapTileLayer.Cell.ROTATE_90: {
-                    float tv = verts[4];
-                    verts[4] = verts[9]; verts[9] = verts[14]; verts[14] = verts[19]; verts[19] = tv;
-                    float tu = verts[3];
-                    verts[3] = verts[8]; verts[8] = verts[13]; verts[13] = verts[18]; verts[18] = tu;
-                    break;
-                }
-                case TiledMapTileLayer.Cell.ROTATE_180: {
-                    float t = verts[3]; verts[3] = verts[13]; verts[13] = t;
-                    t = verts[8]; verts[8] = verts[18]; verts[18] = t;
-                    t = verts[4]; verts[4] = verts[14]; verts[14] = t;
-                    t = verts[9]; verts[9] = verts[19]; verts[19] = t;
-                    break;
-                }
-                case TiledMapTileLayer.Cell.ROTATE_270: {
-                    float tv = verts[4];
-                    verts[4] = verts[19]; verts[19] = verts[14]; verts[14] = verts[9]; verts[9] = tv;
-                    float tu = verts[3];
-                    verts[3] = verts[18]; verts[18] = verts[13]; verts[13] = verts[8]; verts[8] = tu;
-                    break;
-                }
-                default:
-                    break;
-            }
-
-            batch.draw(r.getTexture(), verts, 0, 20);
+            tileSprite.draw(batch);
         }
     }
 
     // ---------- animated tiles ----------
 
-    /**
-     * Builds a looping libGDX animation from an animated tile in a named
-     * tileset.
-     *
-     * <p>The TMX tile's frame intervals are stored in milliseconds, whereas
-     * {@link Animation} expects seconds, so the first interval is converted.
-     * This assumes the source animated tile supplies at least one frame and
-     * one interval, as produced by the game's tileset.</p>
-     *
-     * <p>For example, {@code animation("chirurgeons", 3)} finds the named
-     * tileset and its local tile 3, whose definition lists frames 0 through 3.
-     * Adding firstGid converts that local tile ID to the map-wide tile ID.
-     * The frame pictures are collected in order and used to make a loop.</p>
-     *
-     * <p>All intervals in these walking definitions are equal (120 ms).
-     * Dividing by 1000 converts that to 0.12 seconds per picture. The returned
-     * animation shares map-owned textures; callers must not dispose them.</p>
-     *
-     * @param tilesetName name of the TMX tileset containing the animated tile
-     * @param localId tile identifier relative to that tileset
-     * @return looping animation containing the tile's frame texture regions
-     */
+    /** The walking frames share one duration and use textures owned by the map. */
     public Animation<TextureRegion> animation(String tilesetName, int localId) {
-        TiledMapTileSet ts = map.getTileSets().getTileSet(tilesetName);
-        int firstGid = ts.getProperties().get("firstgid", Integer.class);
-        AnimatedTiledMapTile tile = (AnimatedTiledMapTile) ts.getTile(firstGid + localId);
+        TiledMapTileSet tileset = map.getTileSets().getTileSet(tilesetName);
+        int firstGid = tileset.getProperties().get("firstgid", Integer.class);
+        AnimatedTiledMapTile tile = (AnimatedTiledMapTile) tileset.getTile(firstGid + localId);
 
         Array<TextureRegion> regions = new Array<>();
-        for (StaticTiledMapTile f : tile.getFrameTiles()) regions.add(f.getTextureRegion());
+        for (StaticTiledMapTile frame : tile.getFrameTiles()) {
+            regions.add(frame.getTextureRegion());
+        }
 
         float frameTime = tile.getAnimationIntervals()[0] / 1000f;
         return new Animation<>(frameTime, regions, Animation.PlayMode.LOOP);

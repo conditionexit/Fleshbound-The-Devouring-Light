@@ -12,7 +12,6 @@ import com.badlogic.gdx.graphics.g2d.SpriteBatch;
  * collects the key. It owns and disposes the heart and key textures it loads.</p>
  *
  * @see Player
- * @see Key
  */
 public class Hud {
     private static final float SIZE = 24f, GAP = 4f, PAD = 10f;
@@ -27,12 +26,11 @@ public class Hud {
      * @param viewW virtual viewport width in pixels
      * @param viewH virtual viewport height in pixels
      */
-    public Hud(float viewW, float viewH) {
+    public Hud(float viewW, float viewH, Texture keyTexture) {
         cam.setToOrtho(false, viewW, viewH);          // (0,0) = bottom-left of the screen
         heartTex = new Texture("heart.png");
         heartTex.setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest);
-        keyTex = new Texture("key.png");
-        keyTex.setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest);
+        keyTex = keyTexture;
     }
 
     /**
@@ -52,18 +50,15 @@ public class Hud {
             batch.setColor(1, 1, 1, i < lives ? 1f : 0.25f);   // lost hearts are faded
             batch.draw(heartTex, PAD + i * (SIZE + GAP), y, SIZE, SIZE);
         }
+        batch.setColor(Color.WHITE);
         if (hasKey) {
-            // The last heart may have left a faded tint on the batch.
-            batch.setColor(Color.WHITE);
             batch.draw(keyTex, PAD, y - SIZE - GAP, SIZE, SIZE);
         }
-        batch.setColor(Color.WHITE);                  // reset tint
         batch.end();
     }
 
     /** Releases the textures owned by this HUD. */
     public void dispose() {
         heartTex.dispose();
-        keyTex.dispose();
     }
 }

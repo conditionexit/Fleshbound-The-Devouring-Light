@@ -1,7 +1,5 @@
 package entities;
 
-import java.util.Objects;
-import java.util.function.IntPredicate;
 /**
  * A proximity-triggered spike trap that starts hidden.
  * When the player's feet enter the trigger area, the spikes rise,
@@ -14,7 +12,6 @@ import java.util.function.IntPredicate;
  */
 
 public final class Trap {
-    public static final int DEFAULT_DAMAGE = 10;
     public static final float DEFAULT_COOLDOWN = 1f;
 
     private static final float HIDDEN = 1.2f;
@@ -26,26 +23,20 @@ public final class Trap {
     private enum State { HIDDEN, RISE, OUT, FALL }
 
     private final float x, y, width, height;
-    private final int damage;
     private final float cooldown;
 
     private State state = State.HIDDEN;
     private double stateTime;
     private double hiddenRemaining;
     private boolean hitThisCycle;
-    private long resetGeneration;
 
-    public Trap(float x, float y, int damage) {
-        this(x, y, 32f, 32f, damage, DEFAULT_COOLDOWN);
-    }
-
-    public Trap(float x, float y, float width, float height, int damage, float cooldown) {
+    public Trap(float x, float y, float width, float height, float cooldown) {
         if (!Float.isFinite(x) || !Float.isFinite(y)
             || !Float.isFinite(width) || width <= 0
             || !Float.isFinite(height) || height <= 0
-            || damage <= 0 || !Float.isFinite(cooldown) || cooldown <= 0) {
+            || !Float.isFinite(cooldown) || cooldown <= 0) {
             throw new IllegalArgumentException(
-                "Trap needs finite coordinates, positive size, damage and cooldown"
+                "Trap needs finite coordinates, positive size and cooldown"
             );
         }
 
@@ -53,7 +44,6 @@ public final class Trap {
         this.y = y;
         this.width = width;
         this.height = height;
-        this.damage = damage;
         this.cooldown = cooldown;
     }
 
@@ -80,12 +70,11 @@ public final class Trap {
         };
     }
 
-    public void update(float dt, float px, float py, float pw, float ph,
-                       IntPredicate receiveDamage) {
+    public boolean update(float dt, float px, float py, float pw, float ph,
+                       boolean playerAlive) {
         if (!Float.isFinite(dt) || dt < 0) {
             throw new IllegalArgumentException("delta time must be finite and non-negative");
         }
-        Objects.requireNonNull(receiveDamage, "receiveDamage");
 
         if (state == State.HIDDEN) {
             hiddenRemaining = Math.max(0, hiddenRemaining - dt);
@@ -95,9 +84,10 @@ public final class Trap {
                 stateTime = 0;
                 hitThisCycle = false;
             }
-            return;
+            return false;
         }
 
+        boolean hitPlayer = false;
         stateTime += dt;
 
         if (state == State.RISE && stateTime >= 2.0 * RISE) {
@@ -106,11 +96,9 @@ public final class Trap {
         }
 
         if (state == State.OUT) {
-            if (!hitThisCycle && overlaps(px, py, pw, ph)) {
-                long generationBeforeHit = resetGeneration;
-                boolean accepted = receiveDamage.test(damage);
-                if (resetGeneration != generationBeforeHit) return;
-                hitThisCycle = accepted;
+            if (playerAlive && !hitThisCycle && overlaps(px, py, pw, ph)) {
+                hitThisCycle = true;
+                hitPlayer = true;
             }
 
             if (stateTime >= OUT) {
@@ -125,10 +113,10 @@ public final class Trap {
             stateTime = 0;
             state = State.HIDDEN;
         }
+        return hitPlayer;
     }
 
     public void reset() {
-        resetGeneration++;
         state = State.HIDDEN;
         stateTime = 0;
         hiddenRemaining = 0;
@@ -139,6 +127,4 @@ public final class Trap {
     public float getY() { return y; }
     public float getWidth() { return width; }
     public float getHeight() { return height; }
-    public int getDamage() { return damage; }
-    public float getCooldown() { return cooldown; }
 }

@@ -46,6 +46,7 @@ public final class DisplaySettings {
         int i = p.getInteger("mode", DEFAULT_MODE);
         modeIndex = (i >= 0 && i < MODES.length) ? i : DEFAULT_MODE;
         fullscreen = p.getBoolean("fullscreen", false);
+        if (p.contains("mode") || p.contains("fullscreen")) apply();
     }
 
     private static void save() {

@@ -44,8 +44,11 @@ public class UiScreen extends ScreenAdapter {
     }
 
     protected void addButton(String text, boolean enabled, Runnable action) {
-        addButton(() -> text, action);
-        items.peek().enabled = enabled;
+        MenuItem item = new MenuItem();
+        item.label = () -> text;
+        item.enabled = enabled;
+        item.action = action;
+        items.add(item);
     }
 
     protected void addButton(Supplier<String> label, Runnable action) {
@@ -57,9 +60,12 @@ public class UiScreen extends ScreenAdapter {
 
     protected void addSlider(String label, DoubleSupplier value,
                              DoubleConsumer setValue, Runnable save) {
-        addButton(() -> label, save);
-        items.peek().value = value;
-        items.peek().setValue = setValue;
+        MenuItem item = new MenuItem();
+        item.label = () -> label;
+        item.action = save;
+        item.value = value;
+        item.setValue = setValue;
+        items.add(item);
     }
 
     @Override
@@ -69,7 +75,7 @@ public class UiScreen extends ScreenAdapter {
 
     @Override
     public void render(float delta) {
-        if (Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE)) {
+        if (!(this instanceof MenuScreen) && Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE)) {
             game.showMenu();
             return;
         }
@@ -79,10 +85,11 @@ public class UiScreen extends ScreenAdapter {
         viewport.unproject(mouse.set(Gdx.input.getX(), Gdx.input.getY()));
         batch.setProjectionMatrix(viewport.getCamera().combined);
 
+        float sliderValue = Math.max(0, Math.min(1, (mouse.x - 320) / 200));
         if (dragging != -1) {
             MenuItem item = items.get(dragging);
             if (Gdx.input.isButtonPressed(Input.Buttons.LEFT)) {
-                item.setValue.accept(Math.max(0, Math.min(1, (mouse.x - 320) / 200)));
+                item.setValue.accept(sliderValue);
             } else {
                 item.action.run();
                 dragging = -1;
@@ -111,7 +118,7 @@ public class UiScreen extends ScreenAdapter {
             if (item.enabled && hover && Gdx.input.isButtonJustPressed(Input.Buttons.LEFT)) {
                 if (item.value != null) {
                     dragging = i;
-                    item.setValue.accept(Math.max(0, Math.min(1, (mouse.x - 320) / 200)));
+                    item.setValue.accept(sliderValue);
                 } else {
                     clicked = i;
                 }

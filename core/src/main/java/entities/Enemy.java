@@ -95,16 +95,14 @@ public class Enemy {
         float oldX = x;
         float oldY = y;
 
-        float d = distanceTo(playerX, playerY);
-        if (d < CHASE_RANGE) {
-            if (d > STOP_DIST) {
-                moveToward(playerX, playerY, d, dt);
+        float playerDistance = distanceTo(playerX, playerY);
+        if (playerDistance >= CHASE_RANGE) {
+            float homeDistance = distanceTo(homeX, homeY);
+            if (homeDistance > 2f) {
+                moveToward(homeX, homeY, homeDistance, dt);
             }
-        } else {
-            float dHome = distanceTo(homeX, homeY);
-            if (dHome > 2f) {
-                moveToward(homeX, homeY, dHome, dt);
-            }
+        } else if (playerDistance > STOP_DIST) {
+            moveToward(playerX, playerY, playerDistance, dt);
         }
 
         updateAnimation(dt, x - oldX, y - oldY);
@@ -153,12 +151,12 @@ public class Enemy {
     }
 
     /** Moves in small steps to prevent crossing walls and allow sliding. */
-    private void moveToward(float tx, float ty, float dist, float dt) {
-        if (dist <= 0f) return;
-
-        float movement = Math.min(SPEED * dt, dist);
-        Vector2 delta = Movement.scaleDirection(tx - x, ty - y, movement);
-        Vector2 next = Movement.moveWithSlide(x, y, delta.x, delta.y, this::free);
+    private void moveToward(float targetX, float targetY, float distance, float dt) {
+        if (dt <= 0f) return;
+        float travel = Math.min(SPEED * dt, distance);
+        float dx = (targetX - x) / distance * travel;
+        float dy = (targetY - y) / distance * travel;
+        Vector2 next = Movement.moveWithSlide(x, y, dx, dy, this::free);
         x = next.x;
         y = next.y;
     }
@@ -178,7 +176,6 @@ public class Enemy {
      * @param batch active sprite batch using the world camera projection
      */
     public void draw(SpriteBatch batch) {
-        // batch.draw(tex, x, y, W, H); // Old static enemy drawing.
         batch.draw(walk[dir].getKeyFrame(stateTime), x, y, W, H);
     }
 }

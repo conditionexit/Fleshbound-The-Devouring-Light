@@ -80,12 +80,6 @@ public class Player {
     public Player(Maze maze) {
         this.maze = maze;
 
-        // Old player animations, kept for reference:
-        // walk[0] = maze.animation("player", 3);    // down
-        // walk[1] = maze.animation("player", 7);    // left
-        // walk[2] = maze.animation("player", 11);   // right
-        // walk[3] = maze.animation("player", 15);   // up
-
         // Rekindled One: each animation is defined in rekindled.tsx.
         walk[0] = maze.animation("rekindled", 3);    // down
         walk[1] = maze.animation("rekindled", 7);    // left
@@ -132,37 +126,28 @@ public class Player {
     public void update(float dt) {
         hitCooldown = Math.max(0f, hitCooldown - dt);
 
-        Vector2 input = readMovementInput();
-        moving = input.x != 0 || input.y != 0;
+        boolean up = Gdx.input.isKeyPressed(Input.Keys.W);
+        boolean down = Gdx.input.isKeyPressed(Input.Keys.S);
+        boolean left = Gdx.input.isKeyPressed(Input.Keys.A);
+        boolean right = Gdx.input.isKeyPressed(Input.Keys.D);
 
-        updateDirection();
+        float dx = 0;
+        float dy = 0;
+        if (up) dy++;
+        if (down) dy--;
+        if (left) dx--;
+        if (right) dx++;
+        moving = dx != 0 || dy != 0;
+
+        if (up) dir = 3;
+        else if (down) dir = 0;
+        else if (left) dir = 1;
+        else if (right) dir = 2;
+
         updateAnimation(dt);
         updateStepSound();
-        movePlayer(input.x, input.y, dt);
+        movePlayer(dx, dy, dt);
     }
-
-//    public void update(float dt) {
-//        hitCooldown = Math.max(0f, hitCooldown - dt);
-//        // input
-//        float dx = (Gdx.input.isKeyPressed(Input.Keys.D) ? 1 : 0) - (Gdx.input.isKeyPressed(Input.Keys.A) ? 1 : 0);
-//        float dy = (Gdx.input.isKeyPressed(Input.Keys.W) ? 1 : 0) - (Gdx.input.isKeyPressed(Input.Keys.S) ? 1 : 0);
-//        moving = dx != 0 || dy != 0;
-//
-//        // facing direction + animation time
-//        if (Gdx.input.isKeyPressed(Input.Keys.W))      dir = 3;
-//        else if (Gdx.input.isKeyPressed(Input.Keys.S)) dir = 0;
-//        else if (Gdx.input.isKeyPressed(Input.Keys.A)) dir = 1;
-//        else if (Gdx.input.isKeyPressed(Input.Keys.D)) dir = 2;
-//
-//        if (moving) stateTime += dt; else stateTime = 0;
-//
-//        updateStepSound();
-//
-//        Vector2 delta = Movement.scaleDirection(dx, dy, SPEED * dt);
-//        Vector2 next = Movement.moveWithSlide(x, y, delta.x, delta.y, this::free);
-//        x = next.x;
-//        y = next.y;
-//    }
 
     /**
      * Synchronizes the looping footstep sound with the current movement flag.
@@ -177,35 +162,6 @@ public class Player {
         } else if (!moving && stepPlaying) {
             stepSound.stop(stepId);
             stepPlaying = false;
-        }
-    }
-
-    private Vector2 readMovementInput() {
-        float dx = 0;
-        float dy = 0;
-
-        if (Gdx.input.isKeyPressed(Input.Keys.D)) dx++;
-        if (Gdx.input.isKeyPressed(Input.Keys.A)) dx--;
-        if (Gdx.input.isKeyPressed(Input.Keys.W)) dy++;
-        if (Gdx.input.isKeyPressed(Input.Keys.S)) dy--;
-
-        return new Vector2(dx, dy);
-    }
-
-    /**
-     * Chooses a facing direction from the movement keys: W up, S down,
-     * A left, and D right. When several are held, that order determines
-     * which direction is displayed. Releasing them keeps the last direction.
-     */
-    private void updateDirection() {
-        if (Gdx.input.isKeyPressed(Input.Keys.W)) {
-            dir = 3;
-        } else if (Gdx.input.isKeyPressed(Input.Keys.S)) {
-            dir = 0;
-        } else if (Gdx.input.isKeyPressed(Input.Keys.A)) {
-            dir = 1;
-        } else if (Gdx.input.isKeyPressed(Input.Keys.D)) {
-            dir = 2;
         }
     }
 
@@ -308,29 +264,16 @@ public class Player {
     private int lives = MAX_LIVES;
     private float hitCooldown = 0f;     // invincibility time after a hit
 
-    /**
-     * Applies one enemy hit unless the player is still invincible from a
-     * previous successful hit.
-     *
-     * <p>A successful hit removes one life and starts a 1.5-second cooldown.
-     * The cooldown is decremented by {@link #update(float)}, preventing
-     * overlapping enemies from draining all lives in one frame.</p>
-     *
-     * @return {@code true} if a life was removed; {@code false} if the
-     *         invincibility cooldown was active
-     */
-    public boolean takeDamage() {
-        if (hitCooldown > 0) return false;
+    /** After an enemy hit, the player briefly ignores further enemy hits. */
+    public void takeDamage() {
+        if (hitCooldown > 0) return;
         lives--;
         hitCooldown = 2f; // 2 seconds before you can get hit again
-        return true;
     }
 
     /** Removes one heart using the trap's own cooldown. */
-    boolean takeTrapHit() {
-        if (isDead()) return false;
+    void takeTrapHit() {
         lives--;
-        return true;
     }
 
     /**

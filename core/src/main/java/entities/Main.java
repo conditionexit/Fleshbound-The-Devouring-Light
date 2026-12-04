@@ -20,7 +20,7 @@ import entities.menu.SettingsScreen;
  * are shared by every screen, so music keeps playing between menu and game.</p>
  *
  * <p>Level switching: the game remembers which level is running ({@link #currentLevel()})
- * and offers {@link #nextLevel()}, {@link #previousLevel()} and {@link #restartLevel()}.</p>
+ * and advances after the player reaches the exit.</p>
  *
  * @see GameScreen
  */
@@ -34,6 +34,7 @@ public class Main extends Game {
 
     @Override
     public void create() {
+        display.DisplaySettings.load();
         audio = new AudioManager();
         save = new SaveData();
         audio.playMusic();
@@ -85,28 +86,10 @@ public class Main extends Game {
     /** @return index of the running level, or -1 if no level is running */
     public int currentLevel() { return currentLevel; }
 
-    public boolean hasNextLevel() {
-        return currentLevel >= 0 && LevelRegistry.isValid(currentLevel + 1);
-    }
-
-    public boolean hasPreviousLevel() {
-        return currentLevel >= 0 && LevelRegistry.isValid(currentLevel - 1);
-    }
-
     /** Goes to the next level, or back to level select after the last one. */
     public void nextLevel() {
-        if (hasNextLevel()) startLevel(currentLevel + 1);
+        if (currentLevel >= 0 && LevelRegistry.isValid(currentLevel + 1)) startLevel(currentLevel + 1);
         else showLevelSelect();
-    }
-
-    /** Goes to the previous level; does nothing on the first level. */
-    public void previousLevel() {
-        if (hasPreviousLevel()) startLevel(currentLevel - 1);
-    }
-
-    /** Reloads the current level from scratch. */
-    public void restartLevel() {
-        if (currentLevel >= 0) startLevel(currentLevel);
     }
 
     private void queue(Screen next) {
@@ -131,6 +114,7 @@ public class Main extends Game {
     public void dispose() {
         Screen current = getScreen();
         super.dispose();
+        Shadow.dispose();
         if (current != null) current.dispose();
         if (pending != null) pending.dispose();
         if (audio != null) audio.dispose();
