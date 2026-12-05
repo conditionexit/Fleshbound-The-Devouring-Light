@@ -1,17 +1,14 @@
 package entities.menu;
 
 /**
- * Central list of the playable maze levels.
+ * The list of levels in the game.
+ * To add a new level, put its .tmx file in assets/ and add a line to LEVELS.
  *
- * <p>To add a new map, drop its {@code .tmx} file into {@code assets/} and add one
- * {@link Level} line to {@link #LEVELS}. The level-select screen, the "Continue"
- * button and the save data all pick it up automatically. Maps must follow the same
- * layer/object conventions as {@code level1.tmx} (see {@code entities.Maze}).</p>
  * @author zarifa
  */
 public final class LevelRegistry {
 
-    /** One selectable level: a display name and its internal TMX asset path. */
+    /** One level: the name shown on the button and its .tmx file in assets/. */
     public static final class Level {
         public final String name;
         public final String file;
@@ -26,22 +23,20 @@ public final class LevelRegistry {
         new Level("LEVEL 1", "level1.tmx"),
         new Level("LEVEL 2", "level2.tmx"),
         new Level("LEVEL 3", "level3.tmx"),
-
     };
 
-    private LevelRegistry() {}
+    private LevelRegistry() {
+    }
 
-    /** @return number of registered levels */
     public static int count() {
         return LEVELS.length;
     }
 
-    /** @return the level at {@code index} (must satisfy {@link #isValid(int)}) */
     public static Level get(int index) {
         return LEVELS[index];
     }
 
-    /** @return true if {@code index} refers to a registered level */
+    /** True if {@code index} is a real level number (0 to count - 1). */
     public static boolean isValid(int index) {
         return index >= 0 && index < LEVELS.length;
     }

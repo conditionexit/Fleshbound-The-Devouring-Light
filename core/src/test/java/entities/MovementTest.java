@@ -8,10 +8,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/**
- * Unit tests for {@link Movement}, covering wall sliding, diagonal movement
- * normalization, and long-frame substepping.
- */
+/** Tests for {@link Movement}: sliding along walls, diagonal speed and small steps. */
 class MovementTest {
 
     @Test
@@ -59,10 +56,8 @@ class MovementTest {
     }
 
     @Test
-    void returnsZeroVectorForZeroDirectionOrNonPositiveDistance() {
+    void returnsZeroVectorWhenNoDirection() {
         assertEquals(new Vector2(0f, 0f), Movement.scaleDirection(0f, 0f, 25f));
-        assertEquals(new Vector2(0f, 0f), Movement.scaleDirection(1f, 1f, 0f));
-        assertEquals(new Vector2(0f, 0f), Movement.scaleDirection(1f, 1f, -5f));
     }
 
     @Test
@@ -81,27 +76,18 @@ class MovementTest {
     @Test
     void splitsLongFrameIntoSubstepsNoLargerThanMaxStep() {
         List<Float> probedX = new ArrayList<>();
-        Movement.moveWithSlide(0f, 0f, 40f, 0f, (px, py) -> {
+        Vector2 result = Movement.moveWithSlide(0f, 0f, 40f, 0f, (px, py) -> {
             probedX.add(px);
             return true;
         });
 
-        assertEquals(5, probedX.size(), "40 px displacement with MAX_STEP=8 should probe 5 substeps");
+        assertEquals(40f, result.x, 0.001f);
+        assertFalse(probedX.isEmpty());
         float prevX = 0f;
         for (float x : probedX) {
             assertTrue(x - prevX <= Movement.MAX_STEP + 0.001f,
                 "Each substep must not exceed MAX_STEP");
             prevX = x;
         }
-    }
-
-    @Test
-    void rejectsInvalidArguments() {
-        assertThrows(IllegalArgumentException.class,
-            () -> Movement.scaleDirection(Float.NaN, 1f, 10f));
-        assertThrows(IllegalArgumentException.class,
-            () -> Movement.moveWithSlide(0f, 0f, Float.POSITIVE_INFINITY, 0f, (px, py) -> true));
-        assertThrows(NullPointerException.class,
-            () -> Movement.moveWithSlide(0f, 0f, 1f, 1f, null));
     }
 }

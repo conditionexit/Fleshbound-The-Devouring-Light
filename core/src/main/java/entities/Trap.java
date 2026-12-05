@@ -1,137 +1,117 @@
 package entities;
 
-import java.util.Objects;
-import java.util.function.IntPredicate;
 /**
- * A proximity-triggered spike trap that starts hidden.
- * When the player's feet enter the trigger area, the spikes rise,
- * stay fully extended briefly, then retract and disappear.
- * The trap deals damage at most once per activation, while fully
- * extended and overlapping the player's feet hitbox.
- * After a cooldown, it can activate again.
+ * A hidden spike trap. When the player gets close, the spikes come up, stay
+ * up for a moment, then go back down. While the spikes are fully up, they can
+ * hurt the player once. After that the trap waits a bit before it can fire again.
+ *
+ * <p>The trap is always in one of four states: HIDDEN, RISE, OUT, FALL.</p>
  *
  * @author Zarifa
  */
-
 public final class Trap {
-    public static final int DEFAULT_DAMAGE = 10;
-    public static final float DEFAULT_COOLDOWN = 1f;
+    // How long each part of the cycle takes, in seconds.
+    private static final float WAIT_TIME = 1.2f;        // hidden time before it can fire again
+    private static final float RISE_FRAME_TIME = 0.08f; // the rise animation has 2 frames
+    private static final float OUT_TIME = 0.8f;         // spikes stay fully up
+    private static final float FALL_FRAME_TIME = 0.2f;  // the fall animation has 3 frames
 
-    private static final float HIDDEN = 1.2f;
-    private static final float RISE = 0.08f;
-    private static final float OUT = 0.8f;
-    private static final float FALL = 0.2f;
-    private static final float TRIGGER_PADDING = 25f;
+    // The player triggers the trap when this many pixels away from it.
+    private static final float TRIGGER_DISTANCE = 25f;
 
     private enum State { HIDDEN, RISE, OUT, FALL }
 
     private final float x, y, width, height;
-    private final int damage;
-    private final float cooldown;
 
     private State state = State.HIDDEN;
-    private double stateTime;
-    private double hiddenRemaining;
+    private float stateTime;     // seconds spent in the current state
+    private float waitLeft;      // seconds left before the trap can fire again
     private boolean hitThisCycle;
-    private long resetGeneration;
 
-    public Trap(float x, float y, int damage) {
-        this(x, y, 32f, 32f, damage, DEFAULT_COOLDOWN);
-    }
-
-    public Trap(float x, float y, float width, float height, int damage, float cooldown) {
-        if (!Float.isFinite(x) || !Float.isFinite(y)
-            || !Float.isFinite(width) || width <= 0
-            || !Float.isFinite(height) || height <= 0
-            || damage <= 0 || !Float.isFinite(cooldown) || cooldown <= 0) {
-            throw new IllegalArgumentException(
-                "Trap needs finite coordinates, positive size, damage and cooldown"
-            );
-        }
-
+    public Trap(float x, float y, float width, float height) {
         this.x = x;
         this.y = y;
         this.width = width;
         this.height = height;
-        this.damage = damage;
-        this.cooldown = cooldown;
     }
 
+    /** Returns true if the rectangle (px, py, pw, ph) touches the trap. */
     public boolean overlaps(float px, float py, float pw, float ph) {
-        return overlaps(px, py, pw, ph, 0f);
+        return overlaps(px, py, pw, ph, 0);
     }
 
-    private boolean overlaps(float px, float py, float pw, float ph, float padding) {
-        double offsetX = (double) px - x;
-        double offsetY = (double) py - y;
-
-        return pw > 0 && ph > 0
-            && offsetX < width + padding && offsetX > -pw - padding
-            && offsetY < height + padding && offsetY > -ph - padding;
+    /** Same as above, but the trap counts as {@code extra} pixels bigger on every side. */
+    private boolean overlaps(float px, float py, float pw, float ph, float extra) {
+        return px < x + width + extra && px + pw > x - extra
+            && py < y + height + extra && py + ph > y - extra;
     }
 
-    // -1 tells the renderer to skip this trap entirely.
+    /**
+     * Which picture of trap_spikes.png to draw: 0 to 3, where 3 is fully up.
+     * Returns -1 when the trap is hidden, so nothing is drawn.
+     */
     int frameIndex() {
-        return switch (state) {
-            case HIDDEN -> -1;
-            case RISE -> Math.min(3, 1 + (int) (stateTime / RISE));
-            case OUT -> 3;
-            case FALL -> Math.max(0, 2 - (int) (stateTime / FALL));
-        };
+        if (state == State.HIDDEN) return -1;
+        if (state == State.OUT) return 3;
+        if (state == State.RISE) return 1 + (int) (stateTime / RISE_FRAME_TIME); // frames 1, 2
+        return 2 - (int) (stateTime / FALL_FRAME_TIME);                          // frames 2, 1, 0
     }
 
-    public void update(float dt, float px, float py, float pw, float ph,
-                       IntPredicate receiveDamage) {
-        if (!Float.isFinite(dt) || dt < 0) {
-            throw new IllegalArgumentException("delta time must be finite and non-negative");
-        }
-        Objects.requireNonNull(receiveDamage, "receiveDamage");
-
+    /**
+     * Moves the trap forward by one frame.
+     *
+     * @param dt          seconds since the last frame
+     * @param px          player hitbox x
+     * @param py          player hitbox y
+     * @param pw          player hitbox width
+     * @param ph          player hitbox height
+     * @param playerAlive a dead player cannot be hurt
+     * @return true if the trap hurt the player in this frame
+     */
+    public boolean update(float dt, float px, float py, float pw, float ph, boolean playerAlive) {
         if (state == State.HIDDEN) {
-            hiddenRemaining = Math.max(0, hiddenRemaining - dt);
-
-            if (hiddenRemaining == 0 && overlaps(px, py, pw, ph, TRIGGER_PADDING)) {
-                state = State.RISE;
-                stateTime = 0;
+            waitLeft = Math.max(0, waitLeft - dt);
+            if (waitLeft == 0 && overlaps(px, py, pw, ph, TRIGGER_DISTANCE)) {
+                changeState(State.RISE);
                 hitThisCycle = false;
             }
-            return;
+            return false;
         }
 
         stateTime += dt;
+        boolean hitPlayer = false;
 
-        if (state == State.RISE && stateTime >= 2.0 * RISE) {
-            stateTime -= 2.0 * RISE;
-            state = State.OUT;
+        if (state == State.RISE && stateTime >= 2 * RISE_FRAME_TIME) {
+            changeState(State.OUT);
         }
 
         if (state == State.OUT) {
-            if (!hitThisCycle && overlaps(px, py, pw, ph)) {
-                long generationBeforeHit = resetGeneration;
-                boolean accepted = receiveDamage.test(damage);
-                if (resetGeneration != generationBeforeHit) return;
-                hitThisCycle = accepted;
+            // Only hurt the player once per cycle.
+            if (playerAlive && !hitThisCycle && overlaps(px, py, pw, ph)) {
+                hitThisCycle = true;
+                hitPlayer = true;
             }
-
-            if (stateTime >= OUT) {
-                stateTime -= OUT;
-                state = State.FALL;
+            if (stateTime >= OUT_TIME) {
+                changeState(State.FALL);
             }
         }
 
-        if (state == State.FALL && stateTime >= 3.0 * FALL) {
-            double extraTime = stateTime - 3.0 * FALL;
-            hiddenRemaining = Math.max(0, Math.max(HIDDEN, cooldown) - extraTime);
-            stateTime = 0;
-            state = State.HIDDEN;
+        if (state == State.FALL && stateTime >= 3 * FALL_FRAME_TIME) {
+            changeState(State.HIDDEN);
+            waitLeft = WAIT_TIME;
         }
+        return hitPlayer;
     }
 
-    public void reset() {
-        resetGeneration++;
-        state = State.HIDDEN;
+    private void changeState(State newState) {
+        state = newState;
         stateTime = 0;
-        hiddenRemaining = 0;
+    }
+
+    /** Puts the trap back to hidden and ready, used when the level restarts. */
+    public void reset() {
+        changeState(State.HIDDEN);
+        waitLeft = 0;
         hitThisCycle = false;
     }
 
@@ -139,6 +119,4 @@ public final class Trap {
     public float getY() { return y; }
     public float getWidth() { return width; }
     public float getHeight() { return height; }
-    public int getDamage() { return damage; }
-    public float getCooldown() { return cooldown; }
 }
