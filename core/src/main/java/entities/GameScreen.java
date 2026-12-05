@@ -205,7 +205,7 @@ public class GameScreen extends ScreenAdapter {
         for (Trap trap : maze.traps) {
             boolean hit = trap.update(dt, feetX, feetY,
                 Player.HITBOX_WIDTH, Player.HITBOX_HEIGHT, !player.isDead());
-            if (hit) player.takeTrapHit();
+            if (hit) player.takeDamage(); // traps use the same damage property as enemies
         }
     }
 

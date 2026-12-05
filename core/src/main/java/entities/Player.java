@@ -156,10 +156,11 @@ public class Player {
         hitCooldown = 2f;
     }
 
-    /** Loses a life from a trap. The trap itself makes sure it only hits once. */
-    void takeTrapHit() {
-        lives--;
-    }
+//    /** Loses a life from a trap. The trap itself makes sure it only hits once. */
+//    void takeTrapHit() {
+//        lives--;
+//        hitCooldown = 2f; // starts blinking when player is hit by the trap
+//    }
 
     /** Changes the footstep volume, even if the sound is already playing. */
     void setSfxVolume(float volume) {
