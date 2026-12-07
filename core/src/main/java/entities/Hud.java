@@ -4,6 +4,8 @@ import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.OrthographicCamera;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.graphics.g2d.BitmapFont;
+import com.badlogic.gdx.graphics.g2d.GlyphLayout;
 
 /**
  * Draws the hearts and the key icon in the top-left corner.
@@ -15,6 +17,8 @@ public class Hud {
     private final OrthographicCamera cam = new OrthographicCamera();
     private final Texture heartTex;
     private final Texture keyTex; // owned by GameScreen, so we do not dispose it here
+    private final BitmapFont font = new BitmapFont();
+    private final GlyphLayout layout = new GlyphLayout();
 
     public Hud(float viewW, float viewH, Texture keyTexture) {
         cam.setToOrtho(false, viewW, viewH); // (0,0) is the bottom-left of the screen
@@ -24,22 +28,34 @@ public class Hud {
     }
 
     /** Draws one heart per life (lost lives are faded) and the key if we have it. */
-    public void draw(SpriteBatch batch, int lives, int maxLives, boolean hasKey) {
+    public void draw(SpriteBatch batch, int lives, int maxLives, boolean hasKey, String levelText) {
         batch.setProjectionMatrix(cam.combined);
         batch.begin();
-        float y = cam.viewportHeight - SIZE - PAD; // top of the screen
+        float y = cam.viewportHeight - SIZE - PAD;    // top-left corner
         for (int i = 0; i < maxLives; i++) {
-            batch.setColor(1, 1, 1, i < lives ? 1f : 0.25f); // lost hearts are 25% visible
+            batch.setColor(1, 1, 1, i < lives ? 1f : 0.25f);
             batch.draw(heartTex, PAD + i * (SIZE + GAP), y, SIZE, SIZE);
         }
-        batch.setColor(Color.WHITE);
         if (hasKey) {
-            batch.draw(keyTex, PAD, y - SIZE - GAP, SIZE, SIZE); // under the hearts
+            batch.setColor(Color.WHITE);
+            batch.draw(keyTex, PAD, y - SIZE - GAP, SIZE, SIZE);
         }
+
+        // Level indicator, right-aligned in the top-right corner
+        font.setColor(Color.WHITE);
+        layout.setText(font, levelText);
+        font.draw(batch, layout,
+            cam.viewportWidth - PAD - layout.width,
+            cam.viewportHeight - PAD);
+
+        batch.setColor(Color.WHITE);
         batch.end();
     }
 
     public void dispose() {
+        font.dispose();
         heartTex.dispose();
+        keyTex.dispose();
     }
+
 }
