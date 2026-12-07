@@ -41,7 +41,9 @@ public class GameScreen extends ScreenAdapter {
     private TextureRegion arrowRegion;
 
     private final Rectangle playerBounds = new Rectangle();
+
     private boolean paused;
+    private boolean initialized;
 
     private final Main game;
     private final String levelFile;
@@ -54,6 +56,14 @@ public class GameScreen extends ScreenAdapter {
     /** Called once when the screen opens: loads the level and creates everything in it. */
     @Override
     public void show() {
+
+        if (initialized) { // stops the game from loading everything again a second time
+            game.audio().playMusic();
+            return;
+        }
+
+        initialized = true;
+
         batch = new SpriteBatch();
         game.audio().playMusic();
 
@@ -105,7 +115,7 @@ public class GameScreen extends ScreenAdapter {
         Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);
 
         if (Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE)) {
-            game.showMenu();
+            game.pauseGame();
             return;
         }
 

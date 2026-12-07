@@ -3,12 +3,7 @@ package entities;
 import com.badlogic.gdx.Game;
 import com.badlogic.gdx.Screen;
 import display.DisplaySettings;
-import entities.menu.AudioManager;
-import entities.menu.LevelRegistry;
-import entities.menu.LevelSelectScreen;
-import entities.menu.MenuScreen;
-import entities.menu.SaveData;
-import entities.menu.SettingsScreen;
+import entities.menu.*;
 
 /**
  * The start of the game. It switches between the screens: main menu, level
@@ -21,6 +16,7 @@ public class Main extends Game {
     private AudioManager audio;
     private SaveData save;
     private Screen pending; // the screen we switch to at the start of the next frame
+    private GameScreen pausedGame; // kept alive while paused so CONTINUE resumes it
 
     // Number of the level being played, or -1 when we are in a menu.
     private int currentLevel = -1;
@@ -62,6 +58,27 @@ public class Main extends Game {
         queue(new GameWinScreen(this));
     }
 
+    public void pauseGame() {
+        if (getScreen() instanceof GameScreen) {
+            pausedGame = (GameScreen) getScreen();
+            queue(new PauseScreen(this));
+        }
+    }
+
+    public void resumeGame() {
+        if (pausedGame == null) return;
+        GameScreen resume = pausedGame;
+        pausedGame = null;
+        queue(resume);
+    }
+
+    private void discardPausedGame() {
+        if (pausedGame != null) {
+            pausedGame.dispose();
+            pausedGame = null;
+        }
+    }
+
     /** "START GAME" button: starts from level 1. */
     public void startNewGame() {
         startLevel(0);
@@ -69,12 +86,17 @@ public class Main extends Game {
 
     /** "CONTINUE" button: opens the level the player played last. */
     public void continueGame() {
+        if (pausedGame != null) {
+            resumeGame();
+            return;
+        }
         startLevel(save.lastLevel());
     }
 
     /** Starts level number {@code index} and saves it for "CONTINUE". */
     public void startLevel(int index) {
         if (!LevelRegistry.isValid(index)) return;
+        discardPausedGame();
         currentLevel = index;
         save.recordStarted(index);
         queue(new GameScreen(this, LevelRegistry.get(index).file));
@@ -114,7 +136,7 @@ public class Main extends Game {
             Screen old = getScreen();
             setScreen(pending); // calls hide() on the old screen and show() on the new one
             pending = null;
-            if (old != null) old.dispose();
+            if (old != null && old != pausedGame) old.dispose();
         }
         super.render(); // draws the current screen
     }
@@ -125,6 +147,7 @@ public class Main extends Game {
         super.dispose();
         Shadow.dispose();
         if (current != null) current.dispose();
+        if (pausedGame != null && pausedGame != current) pausedGame.dispose();
         if (pending != null) pending.dispose();
         if (audio != null) audio.dispose();
     }

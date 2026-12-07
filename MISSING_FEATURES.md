@@ -1,4 +1,5 @@
-# What Is Missing in Our Project (Beginner-Friendly Guide)
+
+ What Is Missing in Our Project (Beginner-Friendly Guide)
 
 This document compares our current code against **every mandatory requirement** in `final-project.pdf` and `final-project-deliverable.pdf`.
 
@@ -30,7 +31,7 @@ It is written in plain language so every teammate can see:
 | **`Esc` pauses the game** & `Continue` puts you right back | 🚨 | Pressing `Esc` currently deletes the running game and restarts it |
 | **Score** system | ❌ | No score anywhere yet |
 | Extra lives **and power-ups** | 🟡 | We have a health potion, but no power-up (like speed boost or shield) |
-| **Victory screen** & **Game Over screen** (with Return to Menu) | ❌ | Right now winning skips straight to the next level and dying silently restarts |
+| **Victory screen** & **Game Over screen** (with Return to Menu) | ✅ | `GameWinScreen` and `GameOverScreen` implemented with Return to Menu (add score & SFX once those systems exist) |
 
 ### Technical & Audio (`25%` of project grade)
 | Feature | Status | Short Summary |
@@ -102,12 +103,10 @@ It is written in plain language so every teammate can see:
 - **Right now:** Pressing `Esc` in `GameScreen.java` calls `game.showMenu()`, which destroys `GameScreen` completely! Clicking `CONTINUE` starts the level over from the beginning.
 - **What to do:** Keep the paused `GameScreen` alive in memory (or show a pause menu overlay on top of `GameScreen`). While paused, do **not** run `updateGame(dt)` (so enemies, traps, and timers freeze completely). When `Continue` is clicked, unpause and switch back to gameplay music.
 
-### 1.6 Victory & Game-Over Screens
+### 1.6 Victory & Game-Over Screens ✅
 - **What the slides say:** There must be clear **Victory** and **Game Over** screens, and both must have a **Return to Menu** button (`final-project.pdf` slides 12, 34).
-- **Right now:**
-  - Reaching the exit immediately jumps to the next level.
-  - Losing all lives immediately restarts the level.
-- **What to do:** Create a `VictoryScreen` and a `GameOverScreen` (they can extend `UiScreen` just like `MenuScreen` does!). Show the player's final score, play the Victory or Game Over sound effect, and include buttons like `NEXT LEVEL` / `RETRY` and `RETURN TO MENU`.
+- **Done:** `GameWinScreen` and `GameOverScreen` are implemented (extending `UiScreen`) with `RETRY` / `PLAY AGAIN`, `LEVEL SELECT`, and `RETURN TO MENU` buttons.
+- **Later polish:** Once the Score system (1.7) and Victory/Game-Over SFX (2.3) are added, display the final score and play the corresponding sound effect on these screens.
 
 ### 1.7 Score & Power-Ups
 - **What the slides say:** Add a **score** (for example based on time left, lives left, and items collected) and **power-ups** in addition to extra lives (`final-project.pdf` slide 12).
