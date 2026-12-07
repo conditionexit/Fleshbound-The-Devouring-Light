@@ -54,6 +54,14 @@ public class Main extends Game {
         queue(new SettingsScreen(this));
     }
 
+    public void showGameOver() {
+        queue(new GameOverScreen(this));
+    }
+
+    public void showGameWin() {
+        queue(new GameWinScreen(this));
+    }
+
     /** "START GAME" button: starts from level 1. */
     public void startNewGame() {
         startLevel(0);
@@ -77,7 +85,15 @@ public class Main extends Game {
     /** Goes to the next level, or to level select after the last level. */
     public void nextLevel() {
         if (currentLevel >= 0 && LevelRegistry.isValid(currentLevel + 1)) startLevel(currentLevel + 1);
-        else showLevelSelect();
+        else showGameWin();
+
+        /*
+        *   Finish Level 1 (0) → isValid(1) is true → loads Level 2
+  •         Finish Level 2 (1) → isValid(2) is true → loads Level 3
+  •         Finish Level 3 (2) → isValid(3) is false → opens GameWinScreen
+        * */
+
+
     }
 
     /**

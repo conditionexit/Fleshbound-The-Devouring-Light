@@ -185,7 +185,7 @@ public class GameScreen extends ScreenAdapter {
         collectItems();
 
         if (player.isDead()) {
-            restartLevel();
+            game.showGameOver();
             return;
         }
 
