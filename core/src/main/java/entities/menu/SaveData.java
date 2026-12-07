@@ -44,6 +44,33 @@ public final class SaveData {
         prefs.flush();
     }
 
+    public void saveProgress(int level, float x, float y, int lives,
+                             boolean hasKey, boolean usedPotion) {
+        prefs.putInteger(KEY_LAST, level);
+        prefs.putInteger("progressLevel", level);
+        prefs.putFloat("x", x);
+        prefs.putFloat("y", y);
+        prefs.putInteger("lives", lives);
+        prefs.putBoolean("hasKey", hasKey);
+        prefs.putBoolean("usedPotion", usedPotion);
+        prefs.flush();
+    }
+
+    public boolean hasProgress(int level) {
+        return prefs.getInteger("progressLevel", -1) == level;
+    }
+
+    public void clearProgress() {
+        prefs.remove("progressLevel");
+        prefs.flush();
+    }
+
+    public float savedX() { return prefs.getFloat("x"); }
+    public float savedY() { return prefs.getFloat("y"); }
+    public int savedLives() { return prefs.getInteger("lives"); }
+    public boolean savedKey() { return prefs.getBoolean("hasKey"); }
+    public boolean savedPotion() { return prefs.getBoolean("usedPotion"); }
+
     /** Unlocks the next level and sets it as the new CONTINUE level. */
     public void completeLevel(int index) {
         int next = clamp(index + 1);

@@ -59,17 +59,22 @@ public class Main extends Game {
         startLevel(0);
     }
 
-    /** "CONTINUE" button: opens the level the player played last. */
     public void continueGame() {
-        startLevel(save.lastLevel());
+        openLevel(save.lastLevel());
     }
 
-    /** Starts level number {@code index} and saves it for "CONTINUE". */
+    /** Starts a level from the beginning. */
     public void startLevel(int index) {
+        if (!LevelRegistry.isValid(index)) return;
+        save.clearProgress();
+        openLevel(index);
+    }
+
+    private void openLevel(int index) {
         if (!LevelRegistry.isValid(index)) return;
         currentLevel = index;
         save.recordStarted(index);
-        queue(new GameScreen(this, LevelRegistry.get(index).file));
+        queue(new GameScreen(this, LevelRegistry.get(index).file, index));
     }
 
     public int currentLevel() { return currentLevel; }
