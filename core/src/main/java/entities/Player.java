@@ -121,6 +121,12 @@ public class Player {
         }
     }
 
+    void restore(float x, float y, int lives) {
+        this.x = x;
+        this.y = y;
+        this.lives = lives;
+    }
+
     /** Draws the shadow and the current animation frame. Blinks after getting hit. */
     public void draw(SpriteBatch batch) {
         Shadow.draw(batch, x + W / 2f, y + HITBOX_OFFSET_Y + 2f, 26f, 10f);

@@ -55,9 +55,13 @@ public class GameScreen extends ScreenAdapter {
     private final Main game;
     private final String levelFile;
 
-    public GameScreen(Main game, String levelFile) {
+    private final int level;
+    private boolean finished;
+
+    public GameScreen(Main game, String levelFile, int level) {
         this.game = game;
         this.levelFile = levelFile;
+        this.level = level;
     }
 
     /**
@@ -113,6 +117,19 @@ public class GameScreen extends ScreenAdapter {
         }
 
         hud = new Hud(640, 500, keyTexture);
+
+        if (game.save().hasProgress(level)) {
+            player.restore(game.save().savedX(), game.save().savedY(), game.save().savedLives());
+            if (key != null && game.save().savedKey()) key.collect();
+            if (potion != null && game.save().savedPotion()) potion.consume();
+        }
+    }
+
+    private void saveProgress() {
+        if (finished || player == null) return;
+        game.save().saveProgress(level, player.x, player.y, player.getLives(),
+            key != null && key.isCollected(),
+            potion != null && potion.isConsumed());
     }
 
     @Override
@@ -209,6 +226,8 @@ public class GameScreen extends ScreenAdapter {
         collectItems();
 
         if (player.isDead()) {
+            finished = true;
+            game.save().clearProgress();
             game.showGameOver();
             return;
         }
@@ -257,6 +276,7 @@ public class GameScreen extends ScreenAdapter {
     @Override
     public void pause() {
         paused = true;
+        saveProgress();
         if (player != null) player.stopFootsteps();
     }
 
@@ -268,6 +288,7 @@ public class GameScreen extends ScreenAdapter {
     /** Called when we leave this screen. */
     @Override
     public void hide() {
+        saveProgress();
         if (player != null) player.stopFootsteps();
     }
 
@@ -315,6 +336,7 @@ public class GameScreen extends ScreenAdapter {
         );
 
         if (maze.exitArea.overlaps(playerBounds)) {
+            finished = true;
             game.save().completeLevel(game.currentLevel());
             game.nextLevel();
         }

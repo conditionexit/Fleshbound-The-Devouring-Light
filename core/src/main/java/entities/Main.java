@@ -100,28 +100,35 @@ public class Main extends Game {
 
     /**
      * "CONTINUE" button: resumes the paused game if one is in progress,
-     * otherwise opens the last level the player played.
+     * otherwise opens the last level the player played (restoring saved progress).
      */
     public void continueGame() {
         if (pausedGame != null) {
             resumeGame();
             return;
         }
-        startLevel(save.lastLevel());
+        openLevel(save.lastLevel());
     }
 
     /**
-     * Starts level number {@code index} and saves it for "CONTINUE".
-     * Any previously paused run is discarded before loading the new level.
+     * Starts level number {@code index} from the beginning and saves it for "CONTINUE".
+     * Any previously paused run or saved mid-level progress is cleared before loading.
      *
      * @param index 0-based level index in {@link LevelRegistry}
      */
     public void startLevel(int index) {
         if (!LevelRegistry.isValid(index)) return;
         discardPausedGame();
+        save.clearProgress();
+        openLevel(index);
+    }
+
+    private void openLevel(int index) {
+        if (!LevelRegistry.isValid(index)) return;
+        discardPausedGame();
         currentLevel = index;
         save.recordStarted(index);
-        queue(new GameScreen(this, LevelRegistry.get(index).file));
+        queue(new GameScreen(this, LevelRegistry.get(index).file, index));
     }
 
     /**
