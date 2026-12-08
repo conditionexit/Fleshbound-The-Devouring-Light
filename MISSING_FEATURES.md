@@ -23,7 +23,7 @@ It is written in plain language so every teammate can see:
 | Walk in 4 directions + **Sprint (`Shift + arrow keys`)** | 🟡 | WASD works, but arrow keys and `Shift` sprinting are missing |
 | **3 different obstacle types** (trap + enemy + our own idea) | ❌ | We have traps and enemies, but no 3rd obstacle yet |
 | Lives & damage cooldown (don't lose 2 lives in 1 hit) | ✅ | Works (`Player.java` gives 2s cooldown after a hit) |
-| Visual + sound effect when taking damage | 🟡 | Player blinks, but **no hit sound plays** |
+| Visual + sound effect when taking damage | ✅ | Player blinks; Chirurgeon hits and trap damage play separate effects |
 | Collect key before using the exit | ✅ | Works |
 | **Locked exit behaves like a wall** until you have the key | 🟡 | You can't finish the level without the key (good!), **but** you can still physically stand on the exit tile instead of being blocked like a wall |
 | Entry & exit look different + support **multiple exits** | 🟡 | Code only remembers 1 exit; arrow should point to the **nearest** exit |
@@ -31,7 +31,7 @@ It is written in plain language so every teammate can see:
 | **`Esc` pauses the game** & `Continue` puts you right back | ✅ | `PauseScreen` freezes gameplay in memory, plays pause music, and `Continue` or `Esc` resumes in place |
 | **Score** system | ❌ | No score anywhere yet |
 | Extra lives **and power-ups** | 🟡 | We have a health potion, but no power-up (like speed boost or shield) |
-| **Victory screen** & **Game Over screen** (with Return to Menu) | ✅ | `GameWinScreen` and `GameOverScreen` implemented with Return to Menu (add score & SFX once those systems exist) |
+| **Victory screen** & **Game Over screen** (with Return to Menu) | ✅ | Both screens have Return to Menu; Game Over plays `DeathSound.wav` |
 
 ### Technical & Audio (`25%` of project grade)
 | Feature | Status | Short Summary |
@@ -41,7 +41,7 @@ It is written in plain language so every teammate can see:
 | Multiple window sizes & resizing (`800x600` up to fullscreen) | 🟡 | Resizing works; add `800x600` to `DisplaySettings` and test HUD |
 | **Camera zoom** (with min and max limits) + small-map safety | ❌ | No zoom yet; camera crashes if a map is smaller than `640x500` |
 | **3 music tracks** (menu, gameplay, pause) | ✅ | `Empty Orpheum.wav` (menu), `solitarieña.wav` (gameplay), and `Lingering Hallways.wav` (pause) switch cleanly in `AudioManager` |
-| **4 sound effects** (hit, key pickup, victory, game over) | ❌ | Sound files exist in `assets/Sounds/`, but none are played in code (except footsteps) |
+| Sound effects (damage, key, potion, trap, game over, footsteps) | ✅ | Effects are wired to gameplay events; footsteps use a quieter loop. A separate victory effect is still missing |
 | **Custom key bindings** loaded from a config file | ❌ | Keys are hardcoded in `Player.java` |
 
 ### Code Structure / OOP (`15%` of project grade)
@@ -57,7 +57,7 @@ It is written in plain language so every teammate can see:
 | **Theme B (Mandatory)** | **Event system** (gameplay sends events; UI/audio listen) | ❌ |
 | **Theme B (Pick 1)** | **Achievements** (from file) **OR** **Developer Console** (`HashMap<String, Command>`) | ❌ |
 | **Theme C (Pick 1)** | **Leaderboard / High Scores** (saved on disk) **OR** **XP + Skill Tree** | ❌ |
-| **Theme D (Mandatory)** | **Enemy AI with 4 states:** `Patrol`, `Attack`, `Evade`, `Retreat` | ❌ |
+| **Theme D (Mandatory)** | **Enemy AI with 4 states:** `Patrol`, `Attack`, `Evade`, `Retreat` | 🟡 | Patrol and attack/chase behavior exist; explicit evade and retreat states/transitions are still missing |
 
 ### Docs, Tests & Submission (`10%` of project grade)
 | Deliverable | Status | Short Summary |
@@ -152,17 +152,13 @@ It is written in plain language so every teammate can see:
   - If the map is smaller than the camera view, just center the camera on the middle of the map instead of clamping.
   - Give `Hud` its own `ScreenViewport` (or `FitViewport`) and call `hud.resize(w, h)` inside `GameScreen.resize(w, h)`.
 
-### 2.3 Three Music Tracks + Four Sound Effects
+### 2.3 Three Music Tracks + Sound Effects
 - **What the slides say (`final-project.pdf` slides 14, 35; deliverable slide 25):**
   - **3 different background music tracks:** one for the **menu**, one for **gameplay**, and one for **pause**. They must switch cleanly without playing on top of each other.
-  - **4 mandatory sound effects:**
-    1. Life lost (damage)
-    2. Key collected
-    3. Victory
-    4. Game over
+  - Sound effects for damage, key pickup, victory, and game over.
 - **Right now:**
   - **3 music tracks are done:** `AudioManager.java` switches cleanly between `Empty Orpheum.wav` (menu), `solitarieña.wav` (gameplay), and `Lingering Hallways.wav` (pause) via `Main.render()` (still consider renaming `solitarieña.wav` without the `ñ` character so Linux/macOS/Windows never have filename issues).
-  - **Sound effects still missing:** You **already have** `GotHit.wav`, `TrapDamage.wav`, `KeyCollect.wav`, `DeathSound.wav`, and `HealthPotion.wav` in `assets/Sounds/`, they just aren't loaded or played in code yet! You still need to add a Victory SFX file and wire up all 4 mandatory SFX.
+  - **Sound effects are wired:** Chirurgeon hit, trap damage, key pickup, health potion, game over, and footsteps play from their gameplay/screen events. A separate victory sound is not present yet.
 
 ### 2.4 Custom Key Bindings Config File
 - **What the slides say (`final-project.pdf` slide 16, 39; deliverable slide 25):**
@@ -236,6 +232,7 @@ The slides (`final-project.pdf` slides 21–25) mark **3 systems as MANDATORY** 
 - **Recommendation for beginners:** **Leaderboard + High-Score Screen** is much simpler, faster to build, and easy to test. *(Doing both well counts as Bonus points.)*
 
 ### 4.5 Theme D (MANDATORY): Enemy AI State Machine (4 States)
+- **Right now:** `Enemy.java` patrols left and right near its spawn and chases the player when close. Explicit `EVADE` and `RETREAT` behaviors and a four-state state machine still need to be implemented.
 - **What it means:** Instead of one `if/else` in `Enemy.java`, give each enemy an `enum AiState { PATROL, ATTACK, EVADE, RETREAT }` with clear rules for switching between them:
   - **`PATROL`**: Enemy walks back and forth between waypoints (or around its area) when the player is far away.
   - **`ATTACK`**: Player comes within detection range -> enemy chases and attacks the player.
