@@ -55,7 +55,7 @@ public class Player {
         walk[2] = maze.animation("rekindled", 11);   // right
         walk[3] = maze.animation("rekindled", 15);   // up
 
-        stepSound = Gdx.audio.newSound(Gdx.files.internal("Sounds/stepSound.mp3"));
+        stepSound = Gdx.audio.newSound(Gdx.files.internal("Sounds/StepSound.wav"));
 
         respawn();
     }
@@ -113,7 +113,7 @@ public class Player {
     /** Starts the footstep loop when we start walking and stops it when we stop. */
     private void updateStepSound() {
         if (moving && !stepPlaying) {
-            stepId = stepSound.loop(0.5f * sfxVolume);
+            stepId = stepSound.loop(0.14f * sfxVolume);
             stepPlaying = true;
         } else if (!moving && stepPlaying) {
             stepSound.stop(stepId);
@@ -165,7 +165,7 @@ public class Player {
     /** Changes the footstep volume, even if the sound is already playing. */
     void setSfxVolume(float volume) {
         sfxVolume = volume;
-        if (stepPlaying) stepSound.setVolume(stepId, 0.5f * sfxVolume);
+        if (stepPlaying) stepSound.setVolume(stepId, 0.14f * sfxVolume);
     }
 
     /** Stops the footstep sound, for example when the game is paused. */

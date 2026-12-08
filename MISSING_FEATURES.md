@@ -28,7 +28,7 @@ It is written in plain language so every teammate can see:
 | **Locked exit behaves like a wall** until you have the key | 🟡 | You can't finish the level without the key (good!), **but** you can still physically stand on the exit tile instead of being blocked like a wall |
 | Entry & exit look different + support **multiple exits** | 🟡 | Code only remembers 1 exit; arrow should point to the **nearest** exit |
 | HUD stays readable when resizing window or zooming | 🟡 | HUD stretches on different window shapes |
-| **`Esc` pauses the game** & `Continue` puts you right back | 🚨 | Pressing `Esc` currently deletes the running game and restarts it |
+| **`Esc` pauses the game** & `Continue` puts you right back | ✅ | `PauseScreen` freezes gameplay in memory, plays pause music, and `Continue` or `Esc` resumes in place |
 | **Score** system | ❌ | No score anywhere yet |
 | Extra lives **and power-ups** | 🟡 | We have a health potion, but no power-up (like speed boost or shield) |
 | **Victory screen** & **Game Over screen** (with Return to Menu) | ✅ | `GameWinScreen` and `GameOverScreen` implemented with Return to Menu (add score & SFX once those systems exist) |
@@ -40,7 +40,7 @@ It is written in plain language so every teammate can see:
 | **Map menu auto-lists** all valid maps in the maps folder | 🚨 | Right now 3 maps are hardcoded in `LevelRegistry.java` |
 | Multiple window sizes & resizing (`800x600` up to fullscreen) | 🟡 | Resizing works; add `800x600` to `DisplaySettings` and test HUD |
 | **Camera zoom** (with min and max limits) + small-map safety | ❌ | No zoom yet; camera crashes if a map is smaller than `640x500` |
-| **3 music tracks** (menu, gameplay, pause) | ❌ | Only 1 music file plays everywhere |
+| **3 music tracks** (menu, gameplay, pause) | ✅ | `Empty Orpheum.wav` (menu), `solitarieña.wav` (gameplay), and `Lingering Hallways.wav` (pause) switch cleanly in `AudioManager` |
 | **4 sound effects** (hit, key pickup, victory, game over) | ❌ | Sound files exist in `assets/Sounds/`, but none are played in code (except footsteps) |
 | **Custom key bindings** loaded from a config file | ❌ | Keys are hardcoded in `Player.java` |
 
@@ -98,10 +98,9 @@ It is written in plain language so every teammate can see:
 - **Right now:** `Maze.java` only stores one `exitArea` and draws the arrow floating over the player's head.
 - **What to do:** Store a `List` of exits, draw distinct sprites/colors for entry vs. exit (and locked vs. unlocked exit), and make the arrow calculate which exit is closest to the player.
 
-### 1.5 True Pause (`Esc` Menu)
+### 1.5 True Pause (`Esc` Menu) ✅
 - **What the slides say:** Pressing `Esc` pauses the game and switches to pause music. The menu has **Continue**, **Load a new map**, and **Exit**. Clicking **Continue** puts you back in the exact same spot with nothing moved while paused (`final-project.pdf` slides 11, 35).
-- **Right now:** Pressing `Esc` in `GameScreen.java` calls `game.showMenu()`, which destroys `GameScreen` completely! Clicking `CONTINUE` starts the level over from the beginning.
-- **What to do:** Keep the paused `GameScreen` alive in memory (or show a pause menu overlay on top of `GameScreen`). While paused, do **not** run `updateGame(dt)` (so enemies, traps, and timers freeze completely). When `Continue` is clicked, unpause and switch back to gameplay music.
+- **Done:** Pressing `Esc` opens `PauseScreen` while keeping `GameScreen` alive in `Main.pausedGame` (freezing enemies, traps, and player state) and switches to the pause music track (`Lingering Hallways.wav`). Clicking `CONTINUE` (on either `PauseScreen` or `MenuScreen`) or pressing `Esc` again resumes from the exact same spot and switches back to gameplay music.
 
 ### 1.6 Victory & Game-Over Screens ✅
 - **What the slides say:** There must be clear **Victory** and **Game Over** screens, and both must have a **Return to Menu** button (`final-project.pdf` slides 12, 34).
@@ -162,8 +161,8 @@ It is written in plain language so every teammate can see:
     3. Victory
     4. Game over
 - **Right now:**
-  - `AudioManager.java` only has 1 track (`assets/Audio/Music/solitarieña.wav` — also consider renaming it without the `ñ` character so Linux/macOS/Windows never have filename issues).
-  - You **already have** `GotHit.wav`, `TrapDamage.wav`, `KeyCollect.wav`, `DeathSound.wav`, and `HealthPotion.wav` in `assets/Sounds/`, they just aren't loaded or played in code yet! You only need to add a Victory SFX file and 2 more music tracks.
+  - **3 music tracks are done:** `AudioManager.java` switches cleanly between `Empty Orpheum.wav` (menu), `solitarieña.wav` (gameplay), and `Lingering Hallways.wav` (pause) via `Main.render()` (still consider renaming `solitarieña.wav` without the `ñ` character so Linux/macOS/Windows never have filename issues).
+  - **Sound effects still missing:** You **already have** `GotHit.wav`, `TrapDamage.wav`, `KeyCollect.wav`, `DeathSound.wav`, and `HealthPotion.wav` in `assets/Sounds/`, they just aren't loaded or played in code yet! You still need to add a Victory SFX file and wire up all 4 mandatory SFX.
 
 ### 2.4 Custom Key Bindings Config File
 - **What the slides say (`final-project.pdf` slide 16, 39; deliverable slide 25):**

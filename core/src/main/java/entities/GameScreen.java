@@ -3,6 +3,7 @@ package entities;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
 import com.badlogic.gdx.ScreenAdapter;
+import com.badlogic.gdx.audio.Sound;
 import com.badlogic.gdx.graphics.GL20;
 import com.badlogic.gdx.graphics.OrthographicCamera;
 import com.badlogic.gdx.graphics.Texture;
@@ -42,7 +43,13 @@ public class GameScreen extends ScreenAdapter {
 
     private final Rectangle playerBounds = new Rectangle();
 
+    private Sound chirgeonAttackSound;
+    private Sound healthPotionSound;
+    private Sound keyCollectSound;
+    private Sound trapDamageSound;
+
     private boolean paused;
+    // Tracks whether show() has already loaded the level so resuming from PauseScreen won't reload it.
     private boolean initialized;
 
     private final Main game;
@@ -53,19 +60,21 @@ public class GameScreen extends ScreenAdapter {
         this.levelFile = levelFile;
     }
 
-    /** Called once when the screen opens: loads the level and creates everything in it. */
+    /**
+     * Called when this screen becomes active. Loads the level and creates all
+     * entities on the first call; subsequent calls (when resuming from pause)
+     * skip re-initialization so gameplay state is preserved.
+     */
     @Override
     public void show() {
-
-        if (initialized) { // stops the game from loading everything again a second time
-            game.audio().playMusic();
+        // libGDX calls show() every time setScreen() switches back to this screen.
+        // Returning early prevents reloading the map and duplicating enemies on resume.
+        if (initialized) {
             return;
         }
-
         initialized = true;
 
         batch = new SpriteBatch();
-        game.audio().playMusic();
 
         maze = new Maze(levelFile);
         if (!maze.isLoaded()) {
@@ -74,6 +83,10 @@ public class GameScreen extends ScreenAdapter {
 
         player = new Player(maze);
         player.setSfxVolume(game.audio().sfxVolume());
+        chirgeonAttackSound = Gdx.audio.newSound(Gdx.files.internal("Sounds/ChirgeonAttacking.wav"));
+        healthPotionSound = Gdx.audio.newSound(Gdx.files.internal("Sounds/HealthPotion.wav"));
+        keyCollectSound = Gdx.audio.newSound(Gdx.files.internal("Sounds/KeyCollect.wav"));
+        trapDamageSound = Gdx.audio.newSound(Gdx.files.internal("Sounds/TrapDamage.wav"));
         trapRenderer = new TrapRenderer();
 
         if (maze.exitArea != null) {
@@ -114,6 +127,7 @@ public class GameScreen extends ScreenAdapter {
         Gdx.gl.glClearColor(0, 0, 0, 1);
         Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);
 
+        // Pause the level in memory and open PauseScreen instead of destroying GameScreen.
         if (Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE)) {
             game.pauseGame();
             return;
@@ -205,7 +219,13 @@ public class GameScreen extends ScreenAdapter {
     private void updateEnemies(float dt) {
         for (Enemy enemy : enemies) {
             enemy.update(dt, player.x, player.y);
-            if (enemy.distanceTo(player.x, player.y) < 24f) player.takeDamage();
+            if (enemy.distanceTo(player.x, player.y) < 24f) {
+                int livesBefore = player.getLives();
+                player.takeDamage();
+                if (player.getLives() < livesBefore) {
+                    chirgeonAttackSound.play(game.audio().sfxVolume() * 0.8f);
+                }
+            }
         }
     }
 
@@ -215,7 +235,13 @@ public class GameScreen extends ScreenAdapter {
         for (Trap trap : maze.traps) {
             boolean hit = trap.update(dt, feetX, feetY,
                 Player.HITBOX_WIDTH, Player.HITBOX_HEIGHT, !player.isDead());
-            if (hit) player.takeDamage(); // traps use the same damage property as enemies
+            if (hit) {
+                int livesBefore = player.getLives();
+                player.takeDamage(); // traps use the same damage property as enemies
+                if (player.getLives() < livesBefore) {
+                    trapDamageSound.play(game.audio().sfxVolume() * 0.8f);
+                }
+            }
         }
     }
 
@@ -258,12 +284,14 @@ public class GameScreen extends ScreenAdapter {
     private void collectItems() {
         if (key != null && !key.isCollected() && isNearPlayer(key.getX(), key.getY())) {
             key.collect();
+            keyCollectSound.play(game.audio().sfxVolume() * 0.95f);
         }
         // The potion is only used if the player is missing at least one life.
         if (potion != null && !potion.isConsumed() && isNearPlayer(potion.getX(), potion.getY())
             && player.getLives() < Player.MAX_LIVES) {
             potion.consume();
             player.heal();
+            healthPotionSound.play(game.audio().sfxVolume() * 0.9f);
         }
     }
 
@@ -306,5 +334,9 @@ public class GameScreen extends ScreenAdapter {
         if (hud != null) hud.dispose();
         if (trapRenderer != null) trapRenderer.dispose();
         if (potionTexture != null) potionTexture.dispose();
+        if (chirgeonAttackSound != null) chirgeonAttackSound.dispose();
+        if (healthPotionSound != null) healthPotionSound.dispose();
+        if (keyCollectSound != null) keyCollectSound.dispose();
+        if (trapDamageSound != null) trapDamageSound.dispose();
     }
 }
