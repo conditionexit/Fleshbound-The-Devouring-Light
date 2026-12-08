@@ -1,4 +1,5 @@
-# What Is Missing in Our Project (Beginner-Friendly Guide)
+
+ What Is Missing in Our Project (Beginner-Friendly Guide)
 
 This document compares our current code against **every mandatory requirement** in `final-project.pdf` and `final-project-deliverable.pdf`.
 
@@ -22,15 +23,15 @@ It is written in plain language so every teammate can see:
 | Walk in 4 directions + **Sprint (`Shift + arrow keys`)** | 🟡 | WASD works, but arrow keys and `Shift` sprinting are missing |
 | **3 different obstacle types** (trap + enemy + our own idea) | ❌ | We have traps and enemies, but no 3rd obstacle yet |
 | Lives & damage cooldown (don't lose 2 lives in 1 hit) | ✅ | Works (`Player.java` gives 2s cooldown after a hit) |
-| Visual + sound effect when taking damage | 🟡 | Player blinks, but **no hit sound plays** |
+| Visual + sound effect when taking damage | ✅ | Player blinks; Chirurgeon hits and trap damage play separate effects |
 | Collect key before using the exit | ✅ | Works |
 | **Locked exit behaves like a wall** until you have the key | 🟡 | You can't finish the level without the key (good!), **but** you can still physically stand on the exit tile instead of being blocked like a wall |
 | Entry & exit look different + support **multiple exits** | 🟡 | Code only remembers 1 exit; arrow should point to the **nearest** exit |
 | HUD stays readable when resizing window or zooming | 🟡 | HUD stretches on different window shapes |
-| **`Esc` pauses the game** & `Continue` puts you right back | 🚨 | Pressing `Esc` currently deletes the running game and restarts it |
+| **`Esc` pauses the game** & `Continue` puts you right back | ✅ | `PauseScreen` freezes gameplay in memory, plays pause music, and `Continue` or `Esc` resumes in place |
 | **Score** system | ❌ | No score anywhere yet |
 | Extra lives **and power-ups** | 🟡 | We have a health potion, but no power-up (like speed boost or shield) |
-| **Victory screen** & **Game Over screen** (with Return to Menu) | ❌ | Right now winning skips straight to the next level and dying silently restarts |
+| **Victory screen** & **Game Over screen** (with Return to Menu) | ✅ | Both screens have Return to Menu; Game Over plays `DeathSound.wav` |
 
 ### Technical & Audio (`25%` of project grade)
 | Feature | Status | Short Summary |
@@ -39,8 +40,8 @@ It is written in plain language so every teammate can see:
 | **Map menu auto-lists** all valid maps in the maps folder | 🚨 | Right now 3 maps are hardcoded in `LevelRegistry.java` |
 | Multiple window sizes & resizing (`800x600` up to fullscreen) | 🟡 | Resizing works; add `800x600` to `DisplaySettings` and test HUD |
 | **Camera zoom** (with min and max limits) + small-map safety | ❌ | No zoom yet; camera crashes if a map is smaller than `640x500` |
-| **3 music tracks** (menu, gameplay, pause) | ❌ | Only 1 music file plays everywhere |
-| **4 sound effects** (hit, key pickup, victory, game over) | ❌ | Sound files exist in `assets/Sounds/`, but none are played in code (except footsteps) |
+| **3 music tracks** (menu, gameplay, pause) | ✅ | `Empty Orpheum.wav` (menu), `solitarieña.wav` (gameplay), and `Lingering Hallways.wav` (pause) switch cleanly in `AudioManager` |
+| Sound effects (damage, key, potion, trap, game over, footsteps) | ✅ | Effects are wired to gameplay events; footsteps use a quieter loop. A separate victory effect is still missing |
 | **Custom key bindings** loaded from a config file | ❌ | Keys are hardcoded in `Player.java` |
 
 ### Code Structure / OOP (`15%` of project grade)
@@ -56,7 +57,7 @@ It is written in plain language so every teammate can see:
 | **Theme B (Mandatory)** | **Event system** (gameplay sends events; UI/audio listen) | ❌ |
 | **Theme B (Pick 1)** | **Achievements** (from file) **OR** **Developer Console** (`HashMap<String, Command>`) | ❌ |
 | **Theme C (Pick 1)** | **Leaderboard / High Scores** (saved on disk) **OR** **XP + Skill Tree** | ❌ |
-| **Theme D (Mandatory)** | **Enemy AI with 4 states:** `Patrol`, `Attack`, `Evade`, `Retreat` | ❌ |
+| **Theme D (Mandatory)** | **Enemy AI with 4 states:** `Patrol`, `Attack`, `Evade`, `Retreat` | 🟡 | Patrol and attack/chase behavior exist; explicit evade and retreat states/transitions are still missing |
 
 ### Docs, Tests & Submission (`10%` of project grade)
 | Deliverable | Status | Short Summary |
@@ -97,17 +98,14 @@ It is written in plain language so every teammate can see:
 - **Right now:** `Maze.java` only stores one `exitArea` and draws the arrow floating over the player's head.
 - **What to do:** Store a `List` of exits, draw distinct sprites/colors for entry vs. exit (and locked vs. unlocked exit), and make the arrow calculate which exit is closest to the player.
 
-### 1.5 True Pause (`Esc` Menu)
+### 1.5 True Pause (`Esc` Menu) ✅
 - **What the slides say:** Pressing `Esc` pauses the game and switches to pause music. The menu has **Continue**, **Load a new map**, and **Exit**. Clicking **Continue** puts you back in the exact same spot with nothing moved while paused (`final-project.pdf` slides 11, 35).
-- **Right now:** Pressing `Esc` in `GameScreen.java` calls `game.showMenu()`, which destroys `GameScreen` completely! Clicking `CONTINUE` starts the level over from the beginning.
-- **What to do:** Keep the paused `GameScreen` alive in memory (or show a pause menu overlay on top of `GameScreen`). While paused, do **not** run `updateGame(dt)` (so enemies, traps, and timers freeze completely). When `Continue` is clicked, unpause and switch back to gameplay music.
+- **Done:** Pressing `Esc` opens `PauseScreen` while keeping `GameScreen` alive in `Main.pausedGame` (freezing enemies, traps, and player state) and switches to the pause music track (`Lingering Hallways.wav`). Clicking `CONTINUE` (on either `PauseScreen` or `MenuScreen`) or pressing `Esc` again resumes from the exact same spot and switches back to gameplay music.
 
-### 1.6 Victory & Game-Over Screens
+### 1.6 Victory & Game-Over Screens ✅
 - **What the slides say:** There must be clear **Victory** and **Game Over** screens, and both must have a **Return to Menu** button (`final-project.pdf` slides 12, 34).
-- **Right now:**
-  - Reaching the exit immediately jumps to the next level.
-  - Losing all lives immediately restarts the level.
-- **What to do:** Create a `VictoryScreen` and a `GameOverScreen` (they can extend `UiScreen` just like `MenuScreen` does!). Show the player's final score, play the Victory or Game Over sound effect, and include buttons like `NEXT LEVEL` / `RETRY` and `RETURN TO MENU`.
+- **Done:** `GameWinScreen` and `GameOverScreen` are implemented (extending `UiScreen`) with `RETRY` / `PLAY AGAIN`, `LEVEL SELECT`, and `RETURN TO MENU` buttons.
+- **Later polish:** Once the Score system (1.7) and Victory/Game-Over SFX (2.3) are added, display the final score and play the corresponding sound effect on these screens.
 
 ### 1.7 Score & Power-Ups
 - **What the slides say:** Add a **score** (for example based on time left, lives left, and items collected) and **power-ups** in addition to extra lives (`final-project.pdf` slide 12).
@@ -154,17 +152,13 @@ It is written in plain language so every teammate can see:
   - If the map is smaller than the camera view, just center the camera on the middle of the map instead of clamping.
   - Give `Hud` its own `ScreenViewport` (or `FitViewport`) and call `hud.resize(w, h)` inside `GameScreen.resize(w, h)`.
 
-### 2.3 Three Music Tracks + Four Sound Effects
+### 2.3 Three Music Tracks + Sound Effects
 - **What the slides say (`final-project.pdf` slides 14, 35; deliverable slide 25):**
   - **3 different background music tracks:** one for the **menu**, one for **gameplay**, and one for **pause**. They must switch cleanly without playing on top of each other.
-  - **4 mandatory sound effects:**
-    1. Life lost (damage)
-    2. Key collected
-    3. Victory
-    4. Game over
+  - Sound effects for damage, key pickup, victory, and game over.
 - **Right now:**
-  - `AudioManager.java` only has 1 track (`assets/Audio/Music/solitarieña.wav` — also consider renaming it without the `ñ` character so Linux/macOS/Windows never have filename issues).
-  - You **already have** `GotHit.wav`, `TrapDamage.wav`, `KeyCollect.wav`, `DeathSound.wav`, and `HealthPotion.wav` in `assets/Sounds/`, they just aren't loaded or played in code yet! You only need to add a Victory SFX file and 2 more music tracks.
+  - **3 music tracks are done:** `AudioManager.java` switches cleanly between `Empty Orpheum.wav` (menu), `solitarieña.wav` (gameplay), and `Lingering Hallways.wav` (pause) via `Main.render()` (still consider renaming `solitarieña.wav` without the `ñ` character so Linux/macOS/Windows never have filename issues).
+  - **Sound effects are wired:** Chirurgeon hit, trap damage, key pickup, health potion, game over, and footsteps play from their gameplay/screen events. A separate victory sound is not present yet.
 
 ### 2.4 Custom Key Bindings Config File
 - **What the slides say (`final-project.pdf` slide 16, 39; deliverable slide 25):**
@@ -238,6 +232,7 @@ The slides (`final-project.pdf` slides 21–25) mark **3 systems as MANDATORY** 
 - **Recommendation for beginners:** **Leaderboard + High-Score Screen** is much simpler, faster to build, and easy to test. *(Doing both well counts as Bonus points.)*
 
 ### 4.5 Theme D (MANDATORY): Enemy AI State Machine (4 States)
+- **Right now:** `Enemy.java` patrols left and right near its spawn and chases the player when close. Explicit `EVADE` and `RETREAT` behaviors and a four-state state machine still need to be implemented.
 - **What it means:** Instead of one `if/else` in `Enemy.java`, give each enemy an `enum AiState { PATROL, ATTACK, EVADE, RETREAT }` with clear rules for switching between them:
   - **`PATROL`**: Enemy walks back and forth between waypoints (or around its area) when the player is far away.
   - **`ATTACK`**: Player comes within detection range -> enemy chases and attacks the player.

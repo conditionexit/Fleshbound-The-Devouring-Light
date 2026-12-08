@@ -13,7 +13,9 @@ import com.badlogic.gdx.math.MathUtils;
  */
 public final class AudioManager {
     private static final String PREFS_NAME = "no-vacancy-settings";
-    private static final String MUSIC_FILE = "Audio/Music/solitarieña.wav";
+    public static final String MENU_MUSIC = "Audio/Music/Empty Orpheum.wav";
+    public static final String GAME_MUSIC = "Audio/Music/solitarieña.wav";
+    public static final String PAUSE_MUSIC = "Audio/Music/Lingering Hallways.wav";
 
     private final Preferences prefs = Gdx.app.getPreferences(PREFS_NAME);
     private float master;
@@ -21,6 +23,7 @@ public final class AudioManager {
     private float sfx;
     private boolean muted;
     private Music track;
+    private String currentTrack;
 
     public AudioManager() {
         master = prefs.getFloat("master", 1.0f);
@@ -29,23 +32,34 @@ public final class AudioManager {
         muted = prefs.getBoolean("muted", false);
     }
 
-    /** Starts the looping music if it is not already playing. */
-    public void playMusic() {
-        try {
-            if (track == null) {
-                track = Gdx.audio.newMusic(Gdx.files.internal(MUSIC_FILE));
-                track.setLooping(true);
-            }
+    /** Switches to the given looping music file, or keeps playing if already active. */
+    public void playMusic(String file) {
+        if (file.equals(currentTrack) && track != null) {
             applyMusicVolume();
             if (!track.isPlaying()) track.play();
+            return;
+        }
+        stopMusic();
+        try {
+            track = Gdx.audio.newMusic(Gdx.files.internal(file));
+            track.setLooping(true);
+            currentTrack = file;
+            applyMusicVolume();
+            track.play();
         } catch (RuntimeException e) {
             // If the file is missing, print the error and let the game run without music.
-            Gdx.app.error("AudioManager", "Could not play music: " + MUSIC_FILE, e);
-            if (track != null) {
-                track.dispose();
-                track = null;
-            }
+            Gdx.app.error("AudioManager", "Could not play music: " + file, e);
+            stopMusic();
         }
+    }
+
+    private void stopMusic() {
+        if (track != null) {
+            track.stop();
+            track.dispose();
+            track = null;
+        }
+        currentTrack = null;
     }
 
     private void applyMusicVolume() {
@@ -98,9 +112,6 @@ public final class AudioManager {
     /** Saves the settings and frees the music file. */
     public void dispose() {
         save();
-        if (track != null) {
-            track.dispose();
-            track = null;
-        }
+        stopMusic();
     }
 }
