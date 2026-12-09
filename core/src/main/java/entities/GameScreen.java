@@ -33,6 +33,7 @@ public class GameScreen extends ScreenAdapter {
     Array<Enemy> enemies = new Array<>();
     Hud hud;
     private TrapRenderer trapRenderer;
+    private Texture sawTexture;
 
     Key key;
     Texture keyTexture;
@@ -92,6 +93,7 @@ public class GameScreen extends ScreenAdapter {
         keyCollectSound = Gdx.audio.newSound(Gdx.files.internal("Sounds/KeyCollect.wav"));
         trapDamageSound = Gdx.audio.newSound(Gdx.files.internal("Sounds/TrapDamage.wav"));
         trapRenderer = new TrapRenderer();
+        sawTexture = new Texture("saw.png");
 
         if (maze.exitArea != null) {
             arrowTexture = new Texture("arrow.png");
@@ -175,6 +177,7 @@ public class GameScreen extends ScreenAdapter {
         batch.setProjectionMatrix(camera.combined);
         batch.begin();
         trapRenderer.draw(batch, maze.traps);
+        for (Saw s : maze.saws) batch.draw(sawTexture, s.x, s.y, s.size, s.size);
 
         int feetRow = player.feetRow();
         for (int row = maze.rows() - 1; row >= 0; row--) {
@@ -223,6 +226,10 @@ public class GameScreen extends ScreenAdapter {
         player.update(dt);
         updateEnemies(dt);
         updateTraps(dt);
+        for (Saw s : maze.saws) {
+            if (s.touches(player.x + Player.HITBOX_OFFSET_X, player.y + Player.HITBOX_OFFSET_Y,
+                Player.HITBOX_WIDTH, Player.HITBOX_HEIGHT)) player.takeDamage();
+        }
         collectItems();
 
         if (player.isDead()) {
@@ -355,6 +362,7 @@ public class GameScreen extends ScreenAdapter {
         if (arrowTexture != null) arrowTexture.dispose();
         if (hud != null) hud.dispose();
         if (trapRenderer != null) trapRenderer.dispose();
+        if (sawTexture != null) sawTexture.dispose();
         if (potionTexture != null) potionTexture.dispose();
         if (chirgeonAttackSound != null) chirgeonAttackSound.dispose();
         if (healthPotionSound != null) healthPotionSound.dispose();
