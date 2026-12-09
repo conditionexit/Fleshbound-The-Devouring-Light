@@ -306,6 +306,8 @@ public class GameScreen extends ScreenAdapter {
         paused = false;
     }
 
+    public int level() { return level; }
+
     /** Called when we leave this screen. */
     @Override
     public void hide() {

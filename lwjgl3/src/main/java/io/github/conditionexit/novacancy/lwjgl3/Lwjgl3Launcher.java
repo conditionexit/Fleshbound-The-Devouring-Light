@@ -3,6 +3,8 @@ package io.github.conditionexit.novacancy.lwjgl3;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3Application;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3ApplicationConfiguration;
 /** Launches the desktop (LWJGL3) application. */
+// this is where java actually begins executing, its job is to open up a windows/macos/linux window
+
 public class Lwjgl3Launcher {
     public static void main(String[] args) {
         if (StartupHelper.startNewJvmIfRequired()) return; // This handles macOS support and helps on Windows.
@@ -11,25 +13,38 @@ public class Lwjgl3Launcher {
 
     private static Lwjgl3Application createApplication() {
         return new Lwjgl3Application(new entities.Main(), getDefaultConfiguration());
+
+        /*
+      Creates the desktop window using the settings from getDefaultConfiguration() and plugs in new entities.Main() as the game to run.
+      From this moment on,
+      libGDX owns the main loop—it calls methods on your Main object automatically (create(), then render() ~60 times per second,
+      and finally dispose() when you close the window).
+      */
     }
 
     private static Lwjgl3ApplicationConfiguration getDefaultConfiguration() {
         Lwjgl3ApplicationConfiguration configuration = new Lwjgl3ApplicationConfiguration();
-        configuration.setTitle("No-Vacancy");
+        configuration.setTitle("Fleshbound"); // windows title bar
         //// Vsync limits the frames per second to what yo  ur hardware can display, and helps eliminate
         //// screen tearing. This setting doesn't always work on Linux, so the line after is a safeguard.
-        configuration.useVsync(true);
+        configuration.useVsync(true); // sync frames to the monitor's refresh rate so image doesnt tear
         //// Limits FPS to the refresh rate of the currently active monitor, plus 1 to try to match fractional
         //// refresh rates. The Vsync setting above should limit the actual FPS to match the monitor.
-        configuration.setForegroundFPS(Lwjgl3ApplicationConfiguration.getDisplayMode().refreshRate + 1);
+        configuration.setForegroundFPS(Lwjgl3ApplicationConfiguration.getDisplayMode().refreshRate + 1); // → safety cap in case VSync is ignored on Linux.
         //// If you remove the above line and set Vsync to false, you can get unlimited FPS, which can be
         //// useful for testing performanc9e, but can also be very stressful to some hardware.
         //// You may also need to configure GPU drivers to fully disable Vsync; this can cause screen tearing.
 
-        configuration.setWindowedMode(1200, 1080);
+        configuration.setWindowedMode(1200, 1080); // initial windows size before DisplaySettings.load() possibly overrides it.
         //// You can change these files; they are in lwjgl3/src/main/resources/ .
         //// They can also be loaded from the root of assets/ .
-        configuration.setWindowIcon("libgdx128.png", "libgdx64.png", "libgdx32.png", "libgdx16.png");
+
+        configuration.setWindowIcon(
+            "fleshbound-icon-128.png",
+            "fleshbound-icon-64.png",
+            "fleshbound-icon-32.png",
+            "fleshbound-icon-16.png"
+        ); // set window icon
 
         //// This could improve compatibility with Windows machines with buggy OpenGL drivers, Macs
         //// with Apple Silicon that have to emulate compatibility with OpenGL anyway, and more.
