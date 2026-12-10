@@ -163,6 +163,7 @@
   <object id="22" name="trap_1" type="trap" x="1344.87" y="958.028" width="32" height="32"/>
   <object id="23" name="trap_2" type="trap" x="1487.35" y="192" width="32" height="32"/>
   <object id="24" name="trap_3" type="trap" x="1618.87" y="125.404" width="32" height="32"/>
+  <object id="90" name="saw_1" type="saw" x="1384" y="958" width="32" height="32"/>
   <object id="17" name="enemy_3" type="enemy" x="745.113" y="972.137">
    <point/>
   </object>
@@ -172,6 +173,7 @@
   <object id="22" name="trap_1" type="trap" x="722.925" y="460.442" width="32" height="32"/>
   <object id="23" name="trap_2" type="trap" x="252.925" y="573.701" width="32" height="32"/>
   <object id="24" name="trap_3" type="trap" x="1141.23" y="174.057" width="32" height="32"/>
+  <object id="91" name="saw_2" type="saw" x="762" y="460" width="32" height="32"/>
   <object id="27" name="enemy_1" type="enemy" x="427.867" y="934.146">
    <point/>
   </object>

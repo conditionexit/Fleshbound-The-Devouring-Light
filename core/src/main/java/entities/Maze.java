@@ -43,6 +43,7 @@ public class Maze {
     public final Vector2 playerSpawn = new Vector2();
     public final Array<Vector2> enemySpawns = new Array<>();
     final Array<Trap> traps = new Array<>();
+    final Array<Saw> saws = new Array<>();
     public Vector2 keySpawn;             // null if the map has no key
     public Vector2 potionSpawn;          // null if the map has no potion
     public Rectangle exitArea;           // null if the map has no exit
@@ -93,6 +94,10 @@ public class Maze {
                 if ("trap".equals(type)) {
                     Rectangle r = ((RectangleMapObject) o).getRectangle();
                     traps.add(new Trap(r.x, r.y, r.width, r.height));
+                }
+                if ("saw".equals(type)){
+                    Rectangle r = ((RectangleMapObject) o).getRectangle();
+                    saws.add(new Saw(r.x,r.y,32));
                 }
                 if ("exit".equals(name)) {
                     exitArea = new Rectangle(((RectangleMapObject) o).getRectangle());
