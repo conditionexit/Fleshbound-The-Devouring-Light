@@ -15,6 +15,7 @@ import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.utils.Array;
 import com.badlogic.gdx.utils.viewport.FitViewport;
 import com.badlogic.gdx.utils.viewport.Viewport;
+import entities.menu.LevelRegistry;
 
 /**
  * The screen where the game is played. It creates the level, updates
@@ -55,6 +56,7 @@ public class GameScreen extends ScreenAdapter {
 
     private final Main game;
     private final String levelFile;
+    private String levelText = "";
 
     private final int level;
     private boolean finished;
@@ -164,7 +166,8 @@ public class GameScreen extends ScreenAdapter {
         maze.renderGround(camera);
         renderWorld();
         drawGateArrow();
-        hud.draw(batch, player.getLives(), Player.MAX_LIVES, key != null && key.isCollected());
+        hud.draw(batch, player.getLives(), Player.MAX_LIVES,
+            key != null && key.isCollected(), levelText);
     }
 
     /**
