@@ -9,13 +9,15 @@ import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.math.Vector2;
 
 /**
- * The character the player controls with W, A, S, D.
+ * The character the player controls with W, A, S, D or the arrow keys.
+ * Holding Shift makes it sprint.
  * It walks, plays footstep sounds, has lives and blinks after getting hit.
  */
 public class Player {
     // Size of the picture on screen, in pixels.
     public static final float W = 32f, H = 66f;
     static final float SPEED = 250f; // pixels per second
+    static final float SPRINT_MULTIPLIER = 1.5f; // how much faster we go while Shift is held
 
     // The hitbox is a small box around the feet, measured from the bottom-left of the picture.
     // Only the feet collide, so the head can overlap the wall above (it is a top-down game).
@@ -76,10 +78,14 @@ public class Player {
     public void update(float dt) {
         hitCooldown = Math.max(0f, hitCooldown - dt);
 
-        boolean up = Gdx.input.isKeyPressed(Input.Keys.W);
-        boolean down = Gdx.input.isKeyPressed(Input.Keys.S);
-        boolean left = Gdx.input.isKeyPressed(Input.Keys.A);
-        boolean right = Gdx.input.isKeyPressed(Input.Keys.D);
+        boolean up = Gdx.input.isKeyPressed(Input.Keys.W) || Gdx.input.isKeyPressed(Input.Keys.UP);
+        boolean down = Gdx.input.isKeyPressed(Input.Keys.S) || Gdx.input.isKeyPressed(Input.Keys.DOWN);
+        boolean left = Gdx.input.isKeyPressed(Input.Keys.A) || Gdx.input.isKeyPressed(Input.Keys.LEFT);
+        boolean right = Gdx.input.isKeyPressed(Input.Keys.D) || Gdx.input.isKeyPressed(Input.Keys.RIGHT);
+
+        boolean sprinting = Gdx.input.isKeyPressed(Input.Keys.SHIFT_LEFT)
+            || Gdx.input.isKeyPressed(Input.Keys.SHIFT_RIGHT);
+        float multiplier = sprinting ? SPRINT_MULTIPLIER : 1f;
 
         // Direction we want to go, for example (1, 1) means up-right.
         float dx = 0;
@@ -97,14 +103,14 @@ public class Player {
 
         // Walking time picks the animation frame. When we stop, go back to frame 0 (standing).
         if (moving) {
-            stateTime += dt;
+            stateTime += dt * multiplier; // legs move faster when sprinting
         } else {
             stateTime = 0;
         }
 
         updateStepSound();
 
-        Vector2 move = Movement.scaleDirection(dx, dy, SPEED * dt);
+        Vector2 move = Movement.scaleDirection(dx, dy, SPEED * multiplier * dt);
         Vector2 next = Movement.moveWithSlide(x, y, move.x, move.y, (px, py) -> free(px, py));
         x = next.x;
         y = next.y;
