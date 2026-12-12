@@ -45,7 +45,8 @@ public class Maze {
     final Array<Trap> traps = new Array<>();
     final Array<Saw> saws = new Array<>();
     public Vector2 keySpawn;             // null if the map has no key
-    public Vector2 potionSpawn;          // null if the map has no potion
+    public Vector2 potionSpawn;// null if the map has no potion
+    public Vector2 speedBoostSpawn;// null if the map has no speed power-up
     public Rectangle exitArea;           // null if the map has no exit
 
     /**
@@ -89,6 +90,9 @@ public class Maze {
                 }
                 if ("potion".equals(type)) {
                     potionSpawn = new Vector2(ox, oy);
+                }
+                if ("speedboost".equals(type)) {
+                    speedBoostSpawn = new Vector2(ox, oy);
                 }
                 // Traps and the exit are rectangles drawn in Tiled.
                 if ("trap".equals(type)) {

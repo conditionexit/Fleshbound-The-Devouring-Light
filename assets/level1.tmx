@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<map version="1.10" tiledversion="1.12.2-2-geb83ddb9" orientation="orthogonal" renderorder="right-down" width="60" height="40" tilewidth="32" tileheight="32" infinite="0" nextlayerid="18" nextobjectid="38">
+<map version="1.10" tiledversion="1.12.2-2-geb83ddb9" orientation="orthogonal" renderorder="right-down" width="60" height="40" tilewidth="32" tileheight="32" infinite="0" nextlayerid="18" nextobjectid="39">
  <tileset firstgid="1" source="tileset.tsx"/>
  <tileset firstgid="25" source="rekindled.tsx"/>
  <tileset firstgid="41" source="mainlevbuild.tsx"/>
@@ -178,6 +178,9 @@
    <point/>
   </object>
   <object id="35" name="potion_1" type="potion" x="801.766" y="189.58">
+   <point/>
+  </object>
+  <object id="38" name="speedboost_1" type="speedboost" x="230" y="1100">
    <point/>
   </object>
   <object id="37" name="exit" x="1761.33" y="48" width="94" height="94.6667"/>

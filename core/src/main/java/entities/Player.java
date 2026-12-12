@@ -24,6 +24,11 @@ public class Player {
 
     public static final int MAX_LIVES = 6;
 
+    private static final float BOOST_MULTIPLIER=1.8f;
+    public static final float BOOST_DURATION=5f;
+    private float boostTimeLeft=0f;
+
+
     // Bottom-left corner of the picture in the world.
     public float x, y;
 
@@ -75,6 +80,7 @@ public class Player {
      */
     public void update(float dt) {
         hitCooldown = Math.max(0f, hitCooldown - dt);
+        boostTimeLeft = Math.max(0f,boostTimeLeft -dt);
 
         boolean up = Gdx.input.isKeyPressed(Input.Keys.W);
         boolean down = Gdx.input.isKeyPressed(Input.Keys.S);
@@ -104,7 +110,8 @@ public class Player {
 
         updateStepSound();
 
-        Vector2 move = Movement.scaleDirection(dx, dy, SPEED * dt);
+        float speed = isSpeedBoosted() ? SPEED * BOOST_MULTIPLIER : SPEED;
+        Vector2 move = Movement.scaleDirection(dx, dy, speed * dt);
         Vector2 next = Movement.moveWithSlide(x, y, move.x, move.y, (px, py) -> free(px, py));
         x = next.x;
         y = next.y;
@@ -135,6 +142,9 @@ public class Player {
         boolean blinking = hitCooldown > 0 && (int) (hitCooldown / 0.15f) % 2 == 0;
         if (blinking) {
             batch.setColor(1f, 1f, 1f, 0.35f); // 35% visible
+        }
+        else if (isSpeedBoosted()) {
+            batch.setColor(0.6f, 1f, 1f, 1f);
         }
 
         batch.draw(walk[dir].getKeyFrame(stateTime), x, y, W, H);
@@ -185,6 +195,13 @@ public class Player {
         lives = Math.min(lives + 1, MAX_LIVES);
     }
 
+    public void applySpeedBoost() {
+        boostTimeLeft = BOOST_DURATION;
+    }
+    public boolean isSpeedBoosted() {
+        return boostTimeLeft > 0f;
+    }
+
     public boolean isDead() {
         return lives <= 0;
     }
@@ -195,6 +212,7 @@ public class Player {
 
     /** Full lives, no blinking, back to the spawn point. Used when the level restarts. */
     public void reset() {
+        boostTimeLeft = 0f;
         lives = MAX_LIVES;
         hitCooldown = 0f;
         respawn();
