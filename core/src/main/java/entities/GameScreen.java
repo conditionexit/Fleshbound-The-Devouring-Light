@@ -40,6 +40,8 @@ public class GameScreen extends ScreenAdapter {
     Texture keyTexture;
     Potion potion;
     Texture potionTexture;
+    SpeedBoost speedBoost;
+    Texture speedBoostTexture;
     private Texture arrowTexture;
     private TextureRegion arrowRegion;
 
@@ -113,6 +115,11 @@ public class GameScreen extends ScreenAdapter {
             potion = new Potion(maze.potionSpawn.x, maze.potionSpawn.y);
             potionTexture = new Texture("potions/health potion 64 x 64.png");
             potionTexture.setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest);
+        }
+        if (maze.speedBoostSpawn != null) {
+            speedBoost = new SpeedBoost(maze.speedBoostSpawn.x, maze.speedBoostSpawn.y);
+            speedBoostTexture = new Texture("potions/speed boost 64 x 64.png");
+            speedBoostTexture.setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest);
         }
 
         // Enemy spawn points are the center of the enemy, but we store the bottom-left corner.
@@ -189,6 +196,9 @@ public class GameScreen extends ScreenAdapter {
             }
             if (potion != null && !potion.isConsumed() && (int) (potion.getY() / maze.tileHeight()) == row) {
                 batch.draw(potionTexture, potion.getX() - 12, potion.getY() - 12, 24, 24);
+            }
+            if (speedBoost != null && !speedBoost.isConsumed() && (int) (speedBoost.getY() / maze.tileHeight()) == row) {
+                batch.draw(speedBoostTexture, speedBoost.getX() - 12, speedBoost.getY() - 12, 24, 24);
             }
             for (Enemy e : enemies) {
                 if (e.row(maze.tileHeight()) == row) e.draw(batch);
@@ -279,6 +289,7 @@ public class GameScreen extends ScreenAdapter {
         player.reset();
         if (key != null) key.drop();
         if (potion != null) potion.drop();
+        if (speedBoost != null) speedBoost.drop();
         for (Trap trap : maze.traps) trap.reset();
     }
 
@@ -324,6 +335,10 @@ public class GameScreen extends ScreenAdapter {
             player.heal();
             healthPotionSound.play(game.audio().sfxVolume() * 0.9f);
         }
+        if (speedBoost != null && !speedBoost.isConsumed() && isNearPlayer(speedBoost.getX(), speedBoost.getY())) {
+            speedBoost.consume();
+            player.applySpeedBoost();
+        }
     }
 
     /** True if the point is less than 24 pixels from the middle of the player. */
@@ -367,6 +382,7 @@ public class GameScreen extends ScreenAdapter {
         if (trapRenderer != null) trapRenderer.dispose();
         if (sawTexture != null) sawTexture.dispose();
         if (potionTexture != null) potionTexture.dispose();
+        if (speedBoostTexture != null) speedBoostTexture.dispose();
         if (chirgeonAttackSound != null) chirgeonAttackSound.dispose();
         if (healthPotionSound != null) healthPotionSound.dispose();
         if (keyCollectSound != null) keyCollectSound.dispose();
