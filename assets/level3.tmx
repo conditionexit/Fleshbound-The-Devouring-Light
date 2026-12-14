@@ -181,6 +181,6 @@
   <object id="35" name="potion_1" type="potion" x="804.433" y="168.247">
    <point/>
   </object>
-  <object id="32" name="exit" x="66.3333" y="56.6666" width="94" height="94.6667"/>
+  <object id="32" name="exit" x="64.7457" y="43.9656" width="94" height="94.6667"/>
  </objectgroup>
 </map>

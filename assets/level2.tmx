@@ -144,7 +144,7 @@
 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
 </data>
  </layer>
- <objectgroup id="17" name="objects" visible="0">
+ <objectgroup id="17" name="objects">
   <object id="16" name="player_spawn" x="122.221" y="1146.13">
    <point/>
   </object>
@@ -181,6 +181,6 @@
   <object id="35" name="potion_1" type="potion" x="801.766" y="189.58">
    <point/>
   </object>
-  <object id="33" name="exit" x="1762" y="52.6667" width="94" height="94.6667"/>
+  <object id="33" name="exit" x="1762" y="39.9657" width="94" height="94.6667"/>
  </objectgroup>
 </map>

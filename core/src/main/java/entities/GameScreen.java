@@ -58,7 +58,6 @@ public class GameScreen extends ScreenAdapter {
 
     private final Main game;
     private final String levelFile;
-    private String levelText = "";
 
     private final int level;
     private boolean finished;
@@ -173,6 +172,7 @@ public class GameScreen extends ScreenAdapter {
         maze.renderGround(camera);
         renderWorld();
         drawGateArrow();
+        String levelText = (level+1) + "/" + LevelRegistry.count();
         hud.draw(batch, player.getLives(), Player.MAX_LIVES,
             key != null && key.isCollected(), levelText);
     }
