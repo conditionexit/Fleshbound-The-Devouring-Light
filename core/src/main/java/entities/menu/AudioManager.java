@@ -16,6 +16,7 @@ public final class AudioManager {
     public static final String MENU_MUSIC = "Audio/Music/Empty Orpheum.ogg";
     public static final String GAME_MUSIC = "Audio/Music/solitarieña.ogg";
     public static final String PAUSE_MUSIC = "Audio/Music/Lingering Hallways.ogg";
+    public static final String WIN_MUSIC = "Sounds/GameWin.wav";
 
     private final Preferences prefs = Gdx.app.getPreferences(PREFS_NAME);
     private float master;

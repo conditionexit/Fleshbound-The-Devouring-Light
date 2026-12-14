@@ -22,6 +22,7 @@ import entities.Main;
 public class UiScreen extends ScreenAdapter {
     protected final Main game;
     private final String title;
+    private String subtitle;
     private final Array<MenuItem> items = new Array<>();
     private int dragging = -1; // index of the slider being dragged, -1 if none
 
@@ -41,6 +42,10 @@ public class UiScreen extends ScreenAdapter {
         this.game = game;
         this.title = title;
         font.getData().setScale(2);
+    }
+
+    protected void setSubtitle(String subtitle) {
+        this.subtitle = subtitle;
     }
 
     protected void addButton(String text, Runnable action) {
@@ -108,6 +113,10 @@ public class UiScreen extends ScreenAdapter {
         batch.begin();
         font.setColor(1, 1, 1, 1);
         font.draw(batch, title, 100, 440);
+        if (subtitle != null) {
+            font.setColor(0.82f, 0.18f, 0.20f, 1);
+            font.draw(batch, subtitle, 100, 400);
+        }
         int clicked = -1;
         for (int i = 0; i < items.size; i++) {
             MenuItem item = items.get(i);

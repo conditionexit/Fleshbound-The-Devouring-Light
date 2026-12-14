@@ -246,6 +246,7 @@ public class Main extends Game {
             // we use these if else statements to determine which part fo the game we are in to select proper music
             if (pending instanceof GameScreen) audio.playMusic(AudioManager.GAME_MUSIC); // pick the game music
             else if (pending instanceof PauseScreen) audio.playMusic(AudioManager.PAUSE_MUSIC); // pick pause screen music
+            else if (pending instanceof GameWinScreen) audio.playMusic(AudioManager.WIN_MUSIC); // pick win music
             else audio.playMusic(AudioManager.MENU_MUSIC); // pick menu music
             setScreen(pending); // calls hide() on the old screen and show() on the new one
             pending = null; // clear pending

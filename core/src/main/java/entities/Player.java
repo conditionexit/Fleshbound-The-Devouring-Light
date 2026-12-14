@@ -13,7 +13,7 @@ import com.badlogic.gdx.math.Vector2;
  * Holding Shift makes it sprint.
  * It walks, plays footstep sounds, has lives and blinks after getting hit.
  */
-public class Player {
+public class Player extends GameObject{
     // Size of the picture on screen, in pixels.
     public static final float W = 32f, H = 66f;
     static final float SPEED = 250f; // pixels per second

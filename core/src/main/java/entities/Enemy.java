@@ -10,7 +10,7 @@ import com.badlogic.gdx.math.Vector2;
  * when they come within {@link #CHASE_RANGE}, and walks back to its patrol
  * line once the player escapes.
  */
-public class Enemy {
+public class Enemy extends GameObject{
     /** Width of the enemy sprite on screen, in pixels. */
     public static final float W = 32f;
     /** Height of the enemy sprite on screen, in pixels. */
@@ -32,10 +32,6 @@ public class Enemy {
     private static final float HITBOX_WIDTH = 20f;
     private static final float HITBOX_HEIGHT = 46f;
 
-    /** World x-coordinate of the bottom-left corner of the enemy sprite. */
-    public float x;
-    /** World y-coordinate of the bottom-left corner of the enemy sprite. */
-    public float y;
     private final float homeX, homeY;               // spawn position used as the center of the patrol zone
     private final Maze maze;
 
@@ -54,8 +50,7 @@ public class Enemy {
      * @param maze the current level maze, used for wall collision and animations
      */
     public Enemy(float x, float y, Maze maze) {
-        this.x = x;
-        this.y = y;
+        super(x, y, W, H);
         this.homeX = x;
         this.homeY = y;
         this.maze = maze;

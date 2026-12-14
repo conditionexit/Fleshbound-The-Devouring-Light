@@ -5,22 +5,11 @@ package entities;
  *
  * @author Mahammad Jafarli
  */
-public class Potion {
-    private final float x; // center of the potion in the world
-    private final float y;
+public class Potion extends GameObject {
     private boolean consumed;
 
     public Potion(float x, float y) {
-        this.x = x;
-        this.y = y;
-    }
-
-    public float getX() {
-        return x;
-    }
-
-    public float getY() {
-        return y;
+        super(x, y, 24f, 24f);
     }
 
     public boolean isConsumed() {

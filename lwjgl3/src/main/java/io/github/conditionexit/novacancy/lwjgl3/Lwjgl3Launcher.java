@@ -16,7 +16,7 @@ public class Lwjgl3Launcher {
 
         /*
       Creates the desktop window using the settings from getDefaultConfiguration() and plugs in new entities.Main() as the game to run.
-      From this moment on,
+      From this moment on,Aw
       libGDX owns the main loop—it calls methods on your Main object automatically (create(), then render() ~60 times per second,
       and finally dispose() when you close the window).
       */
@@ -27,7 +27,7 @@ public class Lwjgl3Launcher {
         configuration.setTitle("Fleshbound"); // windows title bar
         //// Vsync limits the frames per second to what yo  ur hardware can display, and helps eliminate
         //// screen tearing. This setting doesn't always work on Linux, so the line after is a safeguard.
-        configuration.useVsync(true); // sync frames to the monitor's refresh rate so image doesnt tear
+        configuration.useVsync(true); // sync frames to the monitor's refresh rate so image doesn't tear
         //// Limits FPS to the refresh rate of the currently active monitor, plus 1 to try to match fractional
         //// refresh rates. The Vsync setting above should limit the actual FPS to match the monitor.
         configuration.setForegroundFPS(Lwjgl3ApplicationConfiguration.getDisplayMode().refreshRate + 1); // → safety cap in case VSync is ignored on Linux.
