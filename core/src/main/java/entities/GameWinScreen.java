@@ -17,7 +17,6 @@ public final class GameWinScreen extends UiScreen {
      */
     public GameWinScreen(Main game) {
         super(game, "YOU WIN!");
-        setSubtitle("But at what cost?");
 
         addButton("PLAY AGAIN", () -> game.startNewGame());
         addButton("LEVEL SELECT", () -> game.showLevelSelect());

@@ -20,12 +20,8 @@ It is written in plain language so every teammate can see:
 ### Core Gameplay (`35%` of project grade)
 | Feature | Status | Short Summary |
 |---|---|---|
-| **3 different obstacle types** (trap + enemy + our own idea) | 🟡 | `Saw.java` added in `level1.tmx`, but it is still static (no distinct movement/mechanic vs. traps), plays no hit SFX, and is missing from `level2.tmx` & `level3.tmx` |
-| Entry & exit look different + support **multiple exits** | 🟡 | Code only remembers 1 exit; arrow should point to the **nearest** exit and stay readable at all zoom levels |
 | HUD stays readable when resizing window or zooming | 🟡 | HUD stretches on different window shapes (and `Hud.dispose()` double-disposes `keyTex`) |
 | **Score** system | ❌ | No score anywhere yet |
-| Extra lives **and power-ups** | 🟡 | We have a health potion, but no power-up (like speed boost or shield) |
-| **Victory screen** on every stock map (+ Game Over) | 🟡 | Both screens exist with Return to Menu (Game Over plays `DeathSound.wav`), **but** `Main.nextLevel()` skips Victory on earlier levels instead of showing Victory on every map |
 
 ### Technical & Audio (`25%` of project grade)
 | Feature | Status | Short Summary |
@@ -34,24 +30,19 @@ It is written in plain language so every teammate can see:
 | **Map menu auto-lists** all valid maps in the maps folder | 🚨 | Right now 3 maps are hardcoded in `LevelRegistry.java` |
 | Multiple window sizes & resizing (`800x600` up to fullscreen) | 🟡 | Resizing works; add `800x600` to `DisplaySettings` and test HUD |
 | **Camera zoom** (with min and max limits) + small-map safety | ❌ | No zoom yet; camera crashes if a map is smaller than `640x500` |
-| **Sound effects** (life lost, key, victory, game over) | 🟡 | Chirurgeon hit, trap, key, potion, game over, and footsteps work, but **Victory SFX** and **Saw hit SFX** are still missing |
-| **Custom key bindings** loaded from a config file | ❌ | Keys are hardcoded in `Player.java`; also needs a clear error message on corrupted config |
 | **Build hygiene & approved libraries** | 🟡 | Fix/justify any build warnings, verify all dependencies are approved & listed in `README.md`, and fix missing 32/64px window icons |
 
 ### Code Structure / OOP (`15%` of project grade)
 | Feature | Status | Short Summary |
 |---|---|---|
-| Shared **`GameObject` parent class** for all map/game objects | ✅ | `Player`, `Enemy`, `Trap`, `Key`, and `Potion` now extend `abstract class GameObject` (any future 3rd obstacle or power-up should extend it too) |
 | Separate concerns & **headless core-logic interface** | 🟡 | Skipped for now (`SaveData`, `AudioManager`, `Hud`/menus, `Movement`, `TrapRenderer` are already separate; `GameScreen` still mixes updates & drawing) |
 
 ### Mandatory Advanced Systems (Required for 100%)
 | Theme | Requirement | Status | Short Summary |
 |---|---|---|---|
-| **Theme A (Mandatory)** | **Save & load full game state** to disk (position, lives, score, key, map, enemies) | 🟡 | `SaveData` saves level, player `(x, y)`, lives, key, and potion, but still lacks score, power-ups, map name/path, and enemy positions/AI state |
 | **Theme B (Mandatory)** | **Event system** (gameplay sends events; UI/audio listen) | ❌ | Not started yet |
 | **Theme B (Pick 1)** | **Achievements** (from file) **OR** **Developer Console** (`HashMap<String, Command>`) | ❌ | Not started yet |
 | **Theme C (Pick 1)** | **Leaderboard / High Scores** (saved on disk) **OR** **XP + Skill Tree** | ❌ | Not started yet |
-| **Theme D (Mandatory)** | **Enemy AI with 4 states:** `Patrol`, `Attack`, `Evade`, `Retreat` | 🟡 | Patrol and chase/return exist; explicit 4-state machine with `Evade` and `Retreat` transitions is still missing |
 
 ### Docs, Tests & Submission (`10%` of project grade)
 | Deliverable | Status | Short Summary |
@@ -66,8 +57,7 @@ It is written in plain language so every teammate can see:
 | Area | Status | Short Summary |
 |---|---|---|
 | **Teamwork & Git process (`10%`)** | 🟡 | Regular commits exist, but we need a current responsibilities doc, peer-review forms, and to untrack IDE/session/non-project files (`.serena/`, `mygame.tiled-session`, PDFs) |
-| **Creativity & coherence (`5%`)** | 🟡 | Cohesive dark aesthetic and custom audio/art; document the story/concept in `README.md` and give our 3rd obstacle (`Saw`) a distinct mechanic |
-
+| **Creativity & coherence (`5%`)** | 🟡 | Cohesive dark aesthetic and custom audio/art; document the story/concept in `README.md
 ---
 
 ## 1. Core Gameplay: What Needs Fixing
