@@ -7,11 +7,16 @@ package entities.menu;
  * @author zarifa
  */
 public final class LevelRegistry {
+    // Java concept (Utility Class):  Main uses this class to know what levels exist.
+    // making the class final prevents inheritance (extends LevelRegistry is illegal)
+    // Making the constructor private prevents anyone from writing new LevelRegistry().
+    // Why?
+    // Because there's no need to create objects of it—all its methods are static (belong to the class itself).
 
     /** One level: the name shown on the button and its .tmx file in assets/. */
     public static final class Level {
-        public final String name;
-        public final String file;
+        public final String name; // hold the name of the level
+        public final String file; // hold the file
 
         public Level(String name, String file) {
             this.name = name;
@@ -39,5 +44,5 @@ public final class LevelRegistry {
     /** True if {@code index} is a real level number (0 to count - 1). */
     public static boolean isValid(int index) {
         return index >= 0 && index < LEVELS.length;
-    }
+    } //
 }

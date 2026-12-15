@@ -13,7 +13,7 @@ import com.badlogic.gdx.math.Vector2;
  * Holding Shift makes it sprint.
  * It walks, plays footstep sounds, has lives and blinks after getting hit.
  */
-public class Player {
+public class Player extends GameObject{
     // Size of the picture on screen, in pixels.
     public static final float W = 32f, H = 66f;
     static final float SPEED = 250f; // pixels per second
@@ -29,10 +29,6 @@ public class Player {
     private static final float BOOST_MULTIPLIER=1.8f;
     public static final float BOOST_DURATION=5f;
     private float boostTimeLeft=0f;
-
-
-    // Bottom-left corner of the picture in the world.
-    public float x, y;
 
     private final Maze maze;
 
@@ -54,6 +50,7 @@ public class Player {
     private float sfxVolume = 1f; // from the settings, 0 to 1
 
     public Player(Maze maze) {
+        super(0f, 0f, W, H);
         this.maze = maze;
 
         // The animated tiles 3, 7, 11 and 15 in rekindled.tsx are the four walking animations.
