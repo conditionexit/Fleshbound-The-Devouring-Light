@@ -13,9 +13,10 @@ import com.badlogic.gdx.math.MathUtils;
  */
 public final class AudioManager {
     private static final String PREFS_NAME = "no-vacancy-settings";
-    public static final String MENU_MUSIC = "Audio/Music/Empty Orpheum.wav";
-    public static final String GAME_MUSIC = "Audio/Music/solitarieña.wav";
-    public static final String PAUSE_MUSIC = "Audio/Music/Lingering Hallways.wav";
+    public static final String MENU_MUSIC = "Audio/Music/Empty Orpheum.ogg";
+    public static final String GAME_MUSIC = "Audio/Music/solitarieña.ogg";
+    public static final String PAUSE_MUSIC = "Audio/Music/Lingering Hallways.ogg";
+    public static final String WIN_MUSIC = "Sounds/GameWin.wav";
 
     private final Preferences prefs = Gdx.app.getPreferences(PREFS_NAME);
     private float master;

@@ -5,22 +5,11 @@ package entities;
  *
  * @author Yusif
  */
-public class Key {
-    private final float x; // center of the key in the world
-    private final float y;
+public class Key extends GameObject {
     private boolean collected;
 
     public Key(float x, float y) {
-        this.x = x;
-        this.y = y;
-    }
-
-    public float getX() {
-        return x;
-    }
-
-    public float getY() {
-        return y;
+        super(x, y, 24f, 24f);
     }
 
     public boolean isCollected() {

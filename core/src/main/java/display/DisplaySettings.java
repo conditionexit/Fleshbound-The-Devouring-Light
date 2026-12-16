@@ -25,6 +25,7 @@ public final class DisplaySettings {
     }
 
     public static final Mode[] MODES = {
+        new Mode(800, 600),
         new Mode(1280, 720),
         new Mode(1600, 900),
         new Mode(1920, 1080),
@@ -33,7 +34,7 @@ public final class DisplaySettings {
     };
 
     private static final String PREFS = "display";
-    private static final int DEFAULT_MODE = 2;   // 1920 x 1080
+    private static final int DEFAULT_MODE = 3;   // 1920 x 1080
 
     private static int modeIndex = DEFAULT_MODE; // which entry of MODES we use
     private static boolean fullscreen = false;

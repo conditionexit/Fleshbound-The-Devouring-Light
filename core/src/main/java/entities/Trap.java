@@ -9,7 +9,7 @@ package entities;
  *
  * @author Zarifa
  */
-public final class Trap {
+public final class Trap extends GameObject {
     // How long each part of the cycle takes, in seconds.
     private static final float WAIT_TIME = 1.2f;        // hidden time before it can fire again
     private static final float RISE_FRAME_TIME = 0.08f; // the rise animation has 2 frames
@@ -21,26 +21,16 @@ public final class Trap {
 
     private enum State { HIDDEN, RISE, OUT, FALL }
 
-    private final float x, y, width, height;
-
     private State state = State.HIDDEN;
     private float stateTime;     // seconds spent in the current state
     private float waitLeft;      // seconds left before the trap can fire again
     private boolean hitThisCycle;
 
     public Trap(float x, float y, float width, float height) {
-        this.x = x;
-        this.y = y;
-        this.width = width;
-        this.height = height;
+        super(x, y, width, height);
     }
 
-    /** Returns true if the rectangle (px, py, pw, ph) touches the trap. */
-    public boolean overlaps(float px, float py, float pw, float ph) {
-        return overlaps(px, py, pw, ph, 0);
-    }
-
-    /** Same as above, but the trap counts as {@code extra} pixels bigger on every side. */
+    /** Same as {@link #overlaps(float, float, float, float)}, but counts the trap as {@code extra} pixels bigger on every side. */
     private boolean overlaps(float px, float py, float pw, float ph, float extra) {
         return px < x + width + extra && px + pw > x - extra
             && py < y + height + extra && py + ph > y - extra;
@@ -114,9 +104,4 @@ public final class Trap {
         waitLeft = 0;
         hitThisCycle = false;
     }
-
-    public float getX() { return x; }
-    public float getY() { return y; }
-    public float getWidth() { return width; }
-    public float getHeight() { return height; }
 }

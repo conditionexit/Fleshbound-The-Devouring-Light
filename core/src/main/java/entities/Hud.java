@@ -28,7 +28,7 @@ public class Hud {
     }
 
     /** Draws one heart per life (lost lives are faded) and the key if we have it. */
-    public void draw(SpriteBatch batch, int lives, int maxLives, boolean hasKey, String levelText) {
+    public void draw(SpriteBatch batch, int lives, int maxLives, boolean hasKey, String levelText, String timeText) {
         batch.setProjectionMatrix(cam.combined);
         batch.begin();
         float y = cam.viewportHeight - SIZE - PAD;    // top-left corner
@@ -48,6 +48,14 @@ public class Hud {
             cam.viewportWidth - PAD - layout.width,
             cam.viewportHeight - PAD);
 
+
+        // Run timer, right-aligned under the level indicator
+        layout.setText(font, timeText);
+        font.draw(batch, layout,
+            cam.viewportWidth - PAD - layout.width,
+            cam.viewportHeight - PAD - 20);
+
+
         batch.setColor(Color.WHITE);
         batch.end();
     }
@@ -55,7 +63,6 @@ public class Hud {
     public void dispose() {
         font.dispose();
         heartTex.dispose();
-        keyTex.dispose();
     }
 
 }

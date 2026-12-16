@@ -7,11 +7,13 @@ import com.badlogic.gdx.math.Vector2;
 import java.util.*;
 
 /**
- * A Chirurgeon enemy that patrols around its spawn point, chases the player
- * when they come within {@link #CHASE_RANGE}, and walks back to its patrol
- * line once the player escapes.
+ * A Chirurgeon enemy driven by a four-state AI machine ({@link AiState}):
+ * {@code PATROL}, {@code ATTACK}, {@code EVADE}, and {@code RETREAT}.
  */
-public class Enemy {
+public class Enemy extends GameObject{
+    /** AI states for enemy behaviour. */
+    public enum AiState { PATROL, ATTACK, EVADE, RETREAT }
+
     /** Width of the enemy sprite on screen, in pixels. */
     public static final float W = 32f;
     /** Height of the enemy sprite on screen, in pixels. */
@@ -23,11 +25,9 @@ public class Enemy {
     static final float PATROL_SPEED = 35f;          // slower walking speed while pacing back and forth
     static final float PATROL_RANGE = 80f;          // max distance (left or right) from homeX while patrolling
 
-    // Patrol directions in order: right, left, up, down.
-    private static final int[][] DIRS = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
-    private int patrolDir = 0;
-    private boolean goingBack, atHome = true;
-    private Vector2 goal; // next BFS step, null if we don't have one
+    // Current horizontal patrol direction: +1 moves right, -1 moves left.
+    private int patrolDir = 1;
+    private AiState state = AiState.PATROL;
 
     // Collision hitbox: slightly narrower and shorter than the drawn sprite so
     // the enemy can fit comfortably through corridors without snagging on edges.
@@ -36,10 +36,6 @@ public class Enemy {
     private static final float HITBOX_WIDTH = 20f;
     private static final float HITBOX_HEIGHT = 46f;
 
-    /** World x-coordinate of the bottom-left corner of the enemy sprite. */
-    public float x;
-    /** World y-coordinate of the bottom-left corner of the enemy sprite. */
-    public float y;
     private final float homeX, homeY;               // spawn position used as the center of the patrol zone
     private final Maze maze;
 
@@ -58,8 +54,7 @@ public class Enemy {
      * @param maze the current level maze, used for wall collision and animations
      */
     public Enemy(float x, float y, Maze maze) {
-        this.x = x;
-        this.y = y;
+        super(x, y, W, H);
         this.homeX = x;
         this.homeY = y;
         this.maze = maze;
@@ -94,28 +89,53 @@ public class Enemy {
         return maze.isAreaFree(px + HITBOX_OFFSET_X, py + HITBOX_OFFSET_Y, HITBOX_WIDTH, HITBOX_HEIGHT);
     }
 
+    /** Returns the enemy's current {@link AiState}. */
+    public AiState getState() {
+        return state;
+    }
+
     /**
-     * Updates the enemy for one frame: chases the player if they are within
-     * {@link #CHASE_RANGE}, otherwise walks back to its patrol line and paces
-     * left and right around {@code (homeX, homeY)}.
-     *
-     * @param dt      elapsed time since the last frame, in seconds
-     * @param playerX current player x-coordinate
-     * @param playerY current player y-coordinate
+     * Pure state-transition rule for the enemy AI:
+     * inside {@link #CHASE_RANGE}, {@code EVADE} if the player is speed-boosted, otherwise {@code ATTACK};
+     * outside {@link #CHASE_RANGE}, {@code RETREAT} if off the patrol line, otherwise {@code PATROL}.
      */
-    public void update(float dt, float playerX, float playerY) {
+    static AiState nextState(float playerDistance, boolean playerBoosted, boolean offPatrolLine) {
+        if (playerDistance < CHASE_RANGE) {
+            return playerBoosted ? AiState.EVADE : AiState.ATTACK;
+        }
+        return offPatrolLine ? AiState.RETREAT : AiState.PATROL;
+    }
+
+    /**
+     * Updates the enemy for one frame using its four-state AI machine.
+     *
+     * @param dt            elapsed time since the last frame, in seconds
+     * @param playerX       current player x-coordinate
+     * @param playerY       current player y-coordinate
+     * @param playerBoosted true while the player has an active speed boost
+     */
+    public void update(float dt, float playerX, float playerY, boolean playerBoosted) {
         float oldX = x;
         float oldY = y;
 
         float playerDistance = distanceTo(playerX, playerY);
-        if (playerDistance < CHASE_RANGE) {
-            atHome = goingBack = false;
-            if (playerDistance > STOP_DIST) navigate(playerX, playerY, dt);
-        } else if (!atHome) {
-            navigate(homeX, homeY, dt);
-            atHome = distanceTo(homeX, homeY) < 2f;
-        } else {
-            patrol(dt);
+        // The 2px and +5px buffers avoid floating-point overshoot triggering RETREAT during normal patrol.
+        boolean offPatrolLine = Math.abs(y - homeY) > 2f || Math.abs(x - homeX) > PATROL_RANGE + 5f;
+        state = nextState(playerDistance, playerBoosted, offPatrolLine);
+
+        switch (state) {
+            case PATROL:
+                patrol(dt);
+                break;
+            case ATTACK:
+                if (playerDistance > STOP_DIST) moveToward(playerX, playerY, playerDistance, dt);
+                break;
+            case EVADE:
+                moveAway(playerX, playerY, playerDistance, dt);
+                break;
+            case RETREAT:
+                moveToward(homeX, homeY, distanceTo(homeX, homeY), dt);
+                break;
         }
 
         // Pick the facing direction and advance the walk animation using how far we
@@ -210,6 +230,16 @@ public class Enemy {
         float dx = (targetX - x) / distance * travel;
         float dy = (targetY - y) / distance * travel;
 
+        Vector2 next = Movement.moveWithSlide(x, y, dx, dy, (px, py) -> free(px, py));
+        x = next.x;
+        y = next.y;
+    }
+
+    /** Moves the enemy directly away from {@code (targetX, targetY)} at {@link #SPEED}. */
+    private void moveAway(float targetX, float targetY, float distance, float dt) {
+        float travel = SPEED * dt;
+        float dx = distance > 0f ? (x - targetX) / distance * travel : travel;
+        float dy = distance > 0f ? (y - targetY) / distance * travel : 0f;
         Vector2 next = Movement.moveWithSlide(x, y, dx, dy, (px, py) -> free(px, py));
         x = next.x;
         y = next.y;

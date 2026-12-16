@@ -1,171 +1,127 @@
+# What Is Missing in Fleshbound (`MISSING_FEATURES.md`)
 
- What Is Missing in Our Project (Beginner-Friendly Guide)
+This guide compares our **actual current codebase** against every requirement in `final-project.pdf` and `final-project-deliverable.pdf`.
 
-This document compares our current code against **every mandatory requirement** in `final-project.pdf` and `final-project-deliverable.pdf`.
-
-It is written in plain language so every teammate can see:
-1. **What the slides require**
-2. **What our game currently does**
-3. **What we need to add or fix**
-
----
-
-## Quick Status Overview
-
-- ✅ = Done
-- 🟡 = Partly done (needs fixes or additions)
-- ❌ = Missing
-- 🚨 = **Critical** (the grader will test this directly and it will fail right now)
-
-### Core Gameplay (`35%` of project grade)
-| Feature | Status | Short Summary |
-|---|---|---|
-| Walk in 4 directions + **Sprint (`Shift + arrow keys`)** | 🟡 | WASD works, but arrow keys and `Shift` sprinting are missing |
-| **3 different obstacle types** (trap + enemy + our own idea) | ❌ | We have traps and enemies, but no 3rd obstacle yet |
-| Lives & damage cooldown (don't lose 2 lives in 1 hit) | ✅ | Works (`Player.java` gives 2s cooldown after a hit) |
-| Visual + sound effect when taking damage | ✅ | Player blinks; Chirurgeon hits and trap damage play separate effects |
-| Collect key before using the exit | ✅ | Works |
-| **Locked exit behaves like a wall** until you have the key | 🟡 | You can't finish the level without the key (good!), **but** you can still physically stand on the exit tile instead of being blocked like a wall |
-| Entry & exit look different + support **multiple exits** | 🟡 | Code only remembers 1 exit; arrow should point to the **nearest** exit |
-| HUD stays readable when resizing window or zooming | 🟡 | HUD stretches on different window shapes |
-| **`Esc` pauses the game** & `Continue` puts you right back | ✅ | `PauseScreen` freezes gameplay in memory, plays pause music, and `Continue` or `Esc` resumes in place |
-| **Score** system | ❌ | No score anywhere yet |
-| Extra lives **and power-ups** | 🟡 | We have a health potion, but no power-up (like speed boost or shield) |
-| **Victory screen** & **Game Over screen** (with Return to Menu) | ✅ | Both screens have Return to Menu; Game Over plays `DeathSound.wav` |
-
-### Technical & Audio (`25%` of project grade)
-| Feature | Status | Short Summary |
-|---|---|---|
-| **Load `.properties` maps** (`0–5` grid) & reject broken ones | 🚨 | We only load `.tmx` maps right now; grader will drop `.properties` maps in our folder |
-| **Map menu auto-lists** all valid maps in the maps folder | 🚨 | Right now 3 maps are hardcoded in `LevelRegistry.java` |
-| Multiple window sizes & resizing (`800x600` up to fullscreen) | 🟡 | Resizing works; add `800x600` to `DisplaySettings` and test HUD |
-| **Camera zoom** (with min and max limits) + small-map safety | ❌ | No zoom yet; camera crashes if a map is smaller than `640x500` |
-| **3 music tracks** (menu, gameplay, pause) | ✅ | `Empty Orpheum.wav` (menu), `solitarieña.wav` (gameplay), and `Lingering Hallways.wav` (pause) switch cleanly in `AudioManager` |
-| Sound effects (damage, key, potion, trap, game over, footsteps) | ✅ | Effects are wired to gameplay events; footsteps use a quieter loop. A separate victory effect is still missing |
-| **Custom key bindings** loaded from a config file | ❌ | Keys are hardcoded in `Player.java` |
-
-### Code Structure / OOP (`15%` of project grade)
-| Feature | Status | Short Summary |
-|---|---|---|
-| Shared **`GameObject` parent class** for all map/game objects | ❌ | `Player`, `Enemy`, `Trap`, `Key`, `Potion` don't share a parent class |
-| Separate game logic from screen drawing (for unit tests) | 🟡 | `GameScreen` mixes logic, input, and drawing together |
-
-### Mandatory Advanced Systems (Required for 100%)
-| Theme | Requirement | Status |
-|---|---|---|
-| **Theme A (Mandatory)** | **Save & load full game state** to disk (position, lives, score, key, map, enemies) | ❌ |
-| **Theme B (Mandatory)** | **Event system** (gameplay sends events; UI/audio listen) | ❌ |
-| **Theme B (Pick 1)** | **Achievements** (from file) **OR** **Developer Console** (`HashMap<String, Command>`) | ❌ |
-| **Theme C (Pick 1)** | **Leaderboard / High Scores** (saved on disk) **OR** **XP + Skill Tree** | ❌ |
-| **Theme D (Mandatory)** | **Enemy AI with 4 states:** `Patrol`, `Attack`, `Evade`, `Retreat` | 🟡 | Patrol and attack/chase behavior exist; explicit evade and retreat states/transitions are still missing |
-
-### Docs, Tests & Submission (`10%` of project grade)
-| Deliverable | Status | Short Summary |
-|---|---|---|
-| Complete **`README.md`** | ❌ | Only 2 lines right now |
-| **UML class diagram** matching our real code | ❌ | Not created yet |
-| **JavaDoc** comments on every class and public method | 🟡 | Many methods still need `@param` and `@return` |
-| **Unit tests** (map loader, config, collision, score, AI) | 🟡 | Only `TrapTest` and `MovementTest` exist |
-| **`submission` branch**, **`v1.0-final` tag**, **screencast**, **peer review** | ❌ | Needed before the final deadline |
+It is split into three practical parts:
+1. **What Is Already Done ✅** (so we don't redo finished work)
+2. **Absolutely Necessary for 100% 🚨** (the smallest, safest path to full baseline marks — **do these first**)
+3. **Small, High-Impact Bonus Features ⭐** (bite-sized additions worth up to **+10% extra** once the 100% baseline is green)
 
 ---
 
-## 1. Core Gameplay: What Needs Fixing
+## Quick Status Dashboard
 
-### 1.1 Arrow Keys + Running (`Shift`)
-- **What the slides say:** The player must move in 4 directions and run when holding `Shift + arrow key` (`final-project.pdf` slides 8, 34).
-- **Right now:** `Player.java` only checks `W, A, S, D` and always moves at the same speed (`250f`).
-- **What to do:** Allow arrow keys (and custom keys from config), and multiply the player's speed (e.g. `1.5x`) while `Shift` is held.
+- ✅ = Done and working
+- 🟡 = Partly done (needs a small fix or completion)
+- ❌ = Not implemented yet
+- 🚨 = **Grader Blocker** (will immediately fail the lecturer's automated/manual grading checks if left as-is)
 
-### 1.2 A 3rd Obstacle Type (Our Own Invention)
-- **What the slides say:** We need **3 clearly different obstacle types**:
-  1. Static trap (we have spike traps in `Trap.java`)
-  2. Dynamic enemy (we have Chirurgeons in `Enemy.java`)
-  3. **Our own invention** that behaves differently from both (`final-project.pdf` slides 9, 34).
-- **Easy ideas for the 3rd obstacle:**
-  - A **shooter/turret** on a wall that fires slow projectiles every few seconds.
-  - A **poison/acid puddle** or **fire vent** that turns on/off on a timer and slows + hurts the player.
-  - A **falling ceiling tile / rolling boulder** that moves down a corridor and resets.
-- **Remember:** It must take 1 life per hit (no instant death from touching it for 1 frame) and reset cleanly on a new game.
+### 1. Core Gameplay (`35%` of project grade)
+| Requirement | Status | Current State in Code |
+|---|---|---|
 
-### 1.3 Locked Exit Must Behave Like a Solid Wall
-- **What the slides say:** *"Player must collect at least one key before the exit can be used. Until then, the exit behaves **like a wall**."* (`final-project.pdf` slides 10, 34).
-- **Right now:** `GameScreen.java` already prevents you from passing to the next level without the key (`if (key == null || !key.isCollected()) return;`). **However**, `Maze.isAreaFree()` only checks the `walls` layer, so the player can still physically walk on top of the locked exit area instead of colliding with it like a wall.
-- **What to do:** In collision checking (`isAreaFree`), treat locked exit tiles as solid walls so the player cannot step onto them while `hasKey == false`. Once you pick up the key, unlock the exit so the player can step into it and trigger Victory. (This will matter especially on `.properties` maps where `3` is an exit tile on the outer border.)
+### 2. Technical, Camera & Audio (`25%` of project grade)
+| Requirement | Status | Current State in Code |
+|---|---|---|
+| **Load `.properties` maps (`0–5`) + reject broken maps** | 🚨 | `Maze.java` only loads `.tmx`; grader will drop **4 valid** and **3 broken** `.properties` maps into our maps folder |
 
-### 1.4 Entry & Exit Visuals + Nearest Exit Arrow
-- **What the slides say:** Entry and exit must look different on the map, a map can have more than one exit, and the HUD arrow must point to the **nearest** exit (`final-project.pdf` slides 7, 10).
-- **Right now:** `Maze.java` only stores one `exitArea` and draws the arrow floating over the player's head.
-- **What to do:** Store a `List` of exits, draw distinct sprites/colors for entry vs. exit (and locked vs. unlocked exit), and make the arrow calculate which exit is closest to the player.
+### 3. OOP & Code Structure (`15%` of project grade)
+| Requirement | Status | Current State in Code |
+|---|---|---|
 
-### 1.5 True Pause (`Esc` Menu) ✅
-- **What the slides say:** Pressing `Esc` pauses the game and switches to pause music. The menu has **Continue**, **Load a new map**, and **Exit**. Clicking **Continue** puts you back in the exact same spot with nothing moved while paused (`final-project.pdf` slides 11, 35).
-- **Done:** Pressing `Esc` opens `PauseScreen` while keeping `GameScreen` alive in `Main.pausedGame` (freezing enemies, traps, and player state) and switches to the pause music track (`Lingering Hallways.wav`). Clicking `CONTINUE` (on either `PauseScreen` or `MenuScreen`) or pressing `Esc` again resumes from the exact same spot and switches back to gameplay music.
+### 4. Mandatory Advanced Systems (Required for 100% Baseline)
+| Theme | Requirement | Status | Minimum Needed for 100% |
+|---|---|---|---|
 
-### 1.6 Victory & Game-Over Screens ✅
-- **What the slides say:** There must be clear **Victory** and **Game Over** screens, and both must have a **Return to Menu** button (`final-project.pdf` slides 12, 34).
-- **Done:** `GameWinScreen` and `GameOverScreen` are implemented (extending `UiScreen`) with `RETRY` / `PLAY AGAIN`, `LEVEL SELECT`, and `RETURN TO MENU` buttons.
-- **Later polish:** Once the Score system (1.7) and Victory/Game-Over SFX (2.3) are added, display the final score and play the corresponding sound effect on these screens.
-
-### 1.7 Score & Power-Ups
-- **What the slides say:** Add a **score** (for example based on time left, lives left, and items collected) and **power-ups** in addition to extra lives (`final-project.pdf` slide 12).
-- **Right now:** We have a health potion (`Potion.java`), but no score and no power-ups.
-- **What to do:**
-  - Track a `score` number (e.g. `+100` for key, `+50` for potion/power-up, time bonus on victory, `-25` on damage) and show it on the HUD.
-  - Add at least one power-up (e.g. a **Speed Boots** item that makes you faster for 5 seconds, or a **Shield** that blocks the next hit).
-  - Make sure score, lives, and active power-ups reset cleanly when starting a new game or loading a new map.
+### 5. Docs, Unit Tests, Git & Deliverables (`25%` of project grade + `20%` course presentation)
+| Deliverable | Status | Current State |
+|---|---|---|
+| **Complete `README.md`** | 🟡 | 36-line draft exists; missing story (`FleshBound_Story.txt`), updated controls, `.properties` & config formats, dependency list, asset licences, reset rules, team roles |
+| **Final UML diagram + JavaDoc** | 🟡 | No UML file yet; JavaDoc exists on several classes (`Main`, `Enemy`, `Trap`) but needs full pass on all classes & `public` methods |
+| **Git hygiene, `submission` branch, `v1.0-final` tag** | 🟡 | Active commits from team; untrack `.serena/`, `*.tiled-session`, `*.tiled-project`, PDFs, `study-guides*`, `main.py` before final tag; confirm JDK 21 / libGDX 1.14.2 stack with advisor |
 
 ---
 
-## 2. Technical & Audio: What Needs Fixing
+## PART 1: Absolutely Necessary for 100% (Do These First)
 
-### 2.1 `.properties` Map Files + Validation + Auto-Menu 🚨 (Most Important!)
-- **What the slides say (`final-project.pdf` slides 13, 35, 37):**
-  - Maps must be `.properties` text files where each line is `x,y = number`:
-    ```properties
-    0,0 = 1   # wall
-    1,0 = 0   # free path
-    2,3 = 2   # entry
-    7,7 = 3   # exit
-    3,4 = 4   # trap
-    5,5 = 5   # enemy
-    ```
-  - **At grading time**, the lecturer will drop **4 of their own `.properties` maps** and **3 broken `.properties` maps** into our maps folder.
-  - Our game must automatically show all valid maps in the in-game map menu, let you play them to victory, and **reject the broken ones without crashing**.
-- **Right now:** `Maze.java` only loads `.tmx` files and `LevelRegistry.java` hardcodes 3 filenames. If the lecturer drops `.properties` files into our folder, our game won't even see them!
-- **What to do:**
-  1. Create a `maps/` folder (e.g. `assets/maps/`).
-  2. Write a `MapLoader` + `MapValidator` class that reads `.properties` files, checks for errors (empty file, bad coordinates, non-numeric values, out-of-range types, missing entry, missing exit, or exit not reachable from entry via BFS), and rejects invalid files cleanly.
-  3. Update the map selection screen to scan the `maps/` folder automatically and list every valid map it finds. *(You can still keep your `.tmx` art/tilesets to draw the tiles nicely!)*
+> **Golden Rule from the Slides (`final-project-deliverable.pdf` slide 31):**
+> *"A working, documented, submitted game beats a brilliant unfinished one... Two well-finished advanced systems beat four half-built ones. A broken feature costs more than a missing one."*
 
-### 2.2 Camera Zoom + Safe Clamping + Readable HUD
-- **What the slides say (`final-project.pdf` slides 10, 14, 35, 37):**
-  - Support camera zoom with a **minimum and maximum** limit (e.g. `+`/`-` keys or mouse scroll wheel, clamped between `0.5f` and `1.5f`).
-  - Keep the player inside the **central 80%** of the screen on large maps.
-  - Keep the HUD readable at `800x600`, `1280x720`, `1920x1080`, maximised, and at both zoom limits.
-- **Right now:**
-  - There is no zoom at all.
-  - `GameScreen.updateCamera()` calls `MathUtils.clamp(val, halfW, maze.pixelWidth() - halfW)`. If a lecturer's stock map is smaller than `640x500`, `min > max` and libGDX will **crash with `IllegalArgumentException`**.
-  - `Hud.java` doesn't update on `resize()`, so hearts stretch on different window sizes.
-- **What to do:**
-  - Add zoom controls with `MathUtils.clamp(camera.zoom, MIN_ZOOM, MAX_ZOOM)`.
-  - If the map is smaller than the camera view, just center the camera on the middle of the map instead of clamping.
-  - Give `Hud` its own `ScreenViewport` (or `FitViewport`) and call `hud.resize(w, h)` inside `GameScreen.resize(w, h)`.
+Below is the **minimum, cleanest work** required to hit 100% on the rubric.
 
-### 2.3 Three Music Tracks + Sound Effects
-- **What the slides say (`final-project.pdf` slides 14, 35; deliverable slide 25):**
-  - **3 different background music tracks:** one for the **menu**, one for **gameplay**, and one for **pause**. They must switch cleanly without playing on top of each other.
-  - Sound effects for damage, key pickup, victory, and game over.
-- **Right now:**
-  - **3 music tracks are done:** `AudioManager.java` switches cleanly between `Empty Orpheum.wav` (menu), `solitarieña.wav` (gameplay), and `Lingering Hallways.wav` (pause) via `Main.render()` (still consider renaming `solitarieña.wav` without the `ñ` character so Linux/macOS/Windows never have filename issues).
-  - **Sound effects are wired:** Chirurgeon hit, trap damage, key pickup, health potion, game over, and footsteps play from their gameplay/screen events. A separate victory sound is not present yet.
+---
 
-### 2.4 Custom Key Bindings Config File
-- **What the slides say (`final-project.pdf` slide 16, 39; deliverable slide 25):**
-  - Key bindings must be read from a configuration file (for example `config/controls.properties`).
-  - Document the format and default keys in `README.md`.
-  - If a key in the file is misspelled or missing, fall back to the default key instead of crashing.
-- **Example `controls.properties`:**
+### A. Grader Drop-In Blockers 🚨 (Top Priority)
+
+#### A1. `.properties` Map Loader, Validator & Dynamic Map Folder (`final-project.pdf` slides 7, 13, 35, 37, 39)
+At grading time, the lecturer will copy **4 stock `.properties` maps** and **3 deliberately broken `.properties` maps** into our maps folder.
+- **Format (`x,y = type`):**
+  - `0` = free path, `1` = wall, `2` = entry, `3` = exit, `4` = static trap, `5` = dynamic enemy.
+- **Parser & Validator rules (keep in a pure-Java class `MapValidator` / `PropertiesMapLoader` for JUnit testing!):**
+  - **Do NOT use `java.util.Properties.load()` directly without line scanning** — `Properties` silently overwrites duplicate `x,y` keys, and the grader explicitly tests **duplicate coordinates** (`deliverable` slide 25)! Read line-by-line with `BufferedReader`, ignoring blank lines and `#` comments.
+  - **Reject invalid files cleanly without crashing** when:
+    1. File is empty or unreadable
+    2. Key is not valid non-negative integers `x,y` or coordinate appears twice
+    3. Value is non-numeric or outside `0..5`
+    4. Missing entry (`2`) or more than one entry
+    5. Missing exit (`3`) (note: **1 or more** exits are allowed!)
+    6. Entry or any exit is **not on the outer border** (`x == 0`, `y == 0`, `x == width - 1`, or `y == height - 1`)
+    7. No exit is reachable from entry via BFS over non-wall tiles
+  - **Missing interior coordinates:** Coerce omitted cells inside `(0..maxX, 0..maxY)` to `0` (free path) — or `1` on unmentioned border cells if needed, as long as documented clearly in `README.md` (slide 13: *"reject, or coerce to free, as specified"*).
+- **⚠️ CRITICAL CATCH — Spawning the Key & 3rd Obstacle on `.properties` Maps:**
+  - Notice that types `0–5` only define `free, wall, entry, exit, trap, enemy` — **there is no number for Key, Saw, Potion, or Power-Up**, yet any value `> 5` must be rejected as out-of-range, AND every stock map must require collecting a key to open the exit and have all 3 obstacle kinds (slide 34 & 37)!
+  - **Solution:** After loading a valid `.properties` grid, run BFS from the Entry (`2`) treating Walls (`1`) and locked Exits (`3`) as blocked, and deterministically place **1 `Key`** (e.g. on the farthest reachable `0` tile from Entry), **1 `Saw`** (on a reachable corridor `0` tile), **1 `Potion`**, and **1 `SpeedBoost`**! That guarantees every lecturer stock map has all required items and is 100% winnable.
+- **Rendering & Auto-Menu:**
+  - Draw `.properties` grids using simple 32×32 floor, wall, entry, and locked/unlocked exit `TextureRegion`s from `tileset.png` / `mainlevbuild.png` (and extract player/enemy walk animations directly from `rekindled_walk.png` and `chirurgeons_walk.png` so `.properties` maps do not depend on a `.tmx` file!).
+  - Have `LevelSelectScreen` ("LOAD MAP") scan `assets/maps/` (or `./maps/`) at runtime, run the validator on every `.properties` file, list **every valid map** (unlocked immediately so the grader doesn't have to beat Level 1 first!), and silently skip/log invalid files.
+
+#### A2. Victory on Every Map + Non-Looping Victory SFX (`final-project.pdf` slides 12, 14, 34, 37)
+- **Fix `Main.nextLevel()` / `GameScreen.checkExit()`:** Reaching an unlocked exit on **any** map must open `GameWinScreen` (displaying final score, plus `NEXT MAP` if another campaign map exists, `PLAY AGAIN`, `LOAD MAP`, and `RETURN TO MENU`) and call `save.clearProgress()`.
+- **Fix `GameWin.wav` looping:** Right now `Main.render()` passes `AudioManager.WIN_MUSIC` (`Sounds/GameWin.wav`) into `playMusic()`, which sets `track.setLooping(true)` so the win sound repeats forever. Play `GameWin.wav` once as a `Sound` in `GameWinScreen.show()` (just like `DeathSound.wav` in `GameOverScreen.show()`), and stop or switch music cleanly.
+
+#### A3. Locked Exit = Solid Wall + Distinct Entry/Exit + Nearest-Exit HUD Arrow (`final-project.pdf` slides 7, 10, 34)
+- **Solid locked exit:** Store a `List<Rectangle> exitAreas` in `Maze`. In `Maze.isAreaFree(...)`, if the key is not yet collected, check whether the test rectangle overlaps any `exitArea` and return `false` so a locked exit physically blocks movement like a wall.
+- **Visual distinction:** Render Entry tiles and Exit tiles distinctly (and change Exit appearance once the key is collected, e.g. closed red/dark gate vs. glowing open gate).
+- **HUD nearest-exit arrow:** Find the closest exit in `exitAreas` to the player and draw the rotating `arrowRegion` inside `Hud.draw(...)` (using `Hud`'s fixed viewport rather than `camera.combined`) so it never shrinks or grows when zooming!
+
+#### A4. Camera Zoom + Small-Map Crash Fix (`final-project.pdf` slides 10, 14, 35, 37; `deliverable` slide 25)
+- **Fix small-map crash in `GameScreen.updateCamera()`:**
+  ```java
+  float halfW = (camera.viewportWidth * camera.zoom) / 2f;
+  float halfH = (camera.viewportHeight * camera.zoom) / 2f;
+  float camX = (maze.pixelWidth() <= halfW * 2f)
+      ? maze.pixelWidth() / 2f
+      : MathUtils.clamp(player.getX() + Player.W / 2f, halfW, maze.pixelWidth() - halfW);
+  float camY = (maze.pixelHeight() <= halfH * 2f)
+      ? maze.pixelHeight() / 2f
+      : MathUtils.clamp(player.getY() + Player.H / 2f, halfH, maze.pixelHeight() - halfH);
+  ```
+- **Add camera zoom:** Support zoom in/out via configurable keys (default `=`/`+` and `-`) and mouse scroll wheel, clamped to `MIN_ZOOM = 0.5f` and `MAX_ZOOM = 1.5f`.
+- **Done ✅:** Added `800x600` to `DisplaySettings.MODES`, fixed `Hud.dispose()` double-disposing `keyTex`, and enforced `viewport.apply()` in `GameScreen.render()`.
+
+---
+
+### B. Core Gameplay & OOP Fixes (Fast & Essential)
+
+#### B1. Finish `SpeedBoost` Power-Up (`Player.java`, `SpeedBoost.java`)
+1. **Done ✅:** `Player.update(float dt)` now multiplies `BOOST_MULTIPLIER` when boosted, and `SpeedBoost` extends `GameObject`.
+2. **Play pickup SFX** when `SpeedBoost` is consumed in `GameScreen.collectItems()` (can reuse `healthPotionSound` at slightly higher pitch `play(vol, 1.25f, 0f)` so no extra audio file is needed!).
+3. **Add to all maps:** Place a `speedboost` object in `level2.tmx` and `level3.tmx` (and auto-spawn on `.properties` maps).
+
+#### B2. Finish 3rd Invented Obstacle (`Saw.java`)
+1. **Done ✅:** `Saw` now extends `GameObject` and uses `overlaps(...)`.
+2. **Distinct behaviour (~15 lines):** Make `Saw` oscillate back and forth horizontally (or vertically) along a corridor (`x += dir * SAW_SPEED * dt`), reversing direction when hitting a wall (`!maze.isAreaFree(...)`) or reaching `MAX_TRAVEL` from `startX`, plus a `reset()` method restoring `x = startX`. Draw it spinning (`rotation += 360f * dt`) via `TextureRegion`. Now it is unmistakably distinct from stationary proximity `Trap`s and player-chasing `Enemy`s!
+3. **Play damage SFX:** In `GameScreen.updateGame()`, check `int livesBefore = player.getLives(); player.takeDamage(); if (player.getLives() < livesBefore) trapDamageSound.play(...);`.
+4. **Add to all maps:** Add saws to `level2.tmx`, `level3.tmx`, and `.properties` maps (slide 34 requires all 3 obstacle types on every accepted map).
+
+#### B3. Score System & Documented Reset Rules (`final-project.pdf` slide 12; `deliverable` slide 24)
+- Keep a pure-Java `ScoreTracker` (easy to JUnit test!):
+  - Track `elapsedSeconds`, add `+100` for key pickup, `+50` for potion/power-up, `-25` per life lost (clamped `>= 0`), and on victory add a time + remaining-lives bonus (e.g. `Math.max(0, 300 - (int) elapsedSeconds * 2) + lives * 50`).
+- Display `SCORE: <n>` on `Hud`, `GameWinScreen`, and `GameOverScreen`.
+- Ensure starting a new game or loading any map resets `score = 0`, `elapsedSeconds = 0`, `lives = MAX_LIVES`, `boostTimeLeft = 0`, `hitCooldown = 0`, and all collectables/obstacles. Document these exact reset rules in `README.md`.
+
+#### B4. Custom Key Bindings Config File (`final-project.pdf` slides 16, 39; `deliverable` slide 25)
+- Create `assets/config/controls.properties` (or `./config/controls.properties`):
   ```properties
   move_up=UP
   move_down=DOWN
@@ -176,116 +132,131 @@ It is written in plain language so every teammate can see:
   zoom_in=EQUALS
   zoom_out=MINUS
   ```
+  *(You can still allow secondary WASD defaults or let each action bind primary key via `Input.Keys.valueOf(...)`.)*
+- Write a pure-Java `ControlsConfig` parser:
+  - Missing or unrecognized key names -> log a warning and fall back to documented default key.
+  - Corrupted / unreadable stream -> log a clear error message and fall back to defaults without crashing (`deliverable` slide 25).
 
 ---
 
-## 3. Code Structure (OOP) Requirements (`15%` of project grade)
+### C. Mandatory Advanced Systems (Leanest 100% Implementation)
 
-### 3.1 `GameObject` Parent Class
-- **What the slides say (`final-project.pdf` slide 15):**
-  > *"Every object type is its own class, inheriting from a shared `GameObject`. Shared attributes and behaviour live in superclasses or interfaces: no copy-paste."*
-- **Right now:** `Player`, `Enemy`, `Trap`, `Key`, and `Potion` are completely separate classes with no shared parent class.
-- **How to organize it simply:**
-  ```text
-  GameObject (abstract: x, y, width, height, getBounds(), update(dt))
-  ├── Wall
-  ├── EntryPoint
-  ├── ExitDoor (locked / unlocked)
-  ├── Obstacle (abstract: damage, cooldown)
-  │   ├── Trap (static)
-  │   ├── Enemy (dynamic, has AI state machine)
-  │   └── [Your 3rd Obstacle]
-  ├── Collectable (abstract: collected, onCollect(player))
-  │   ├── Key
-  │   ├── Potion (extra life)
-  │   └── PowerUp (speed boost or shield)
-  └── Player
-  ```
-- **Tip:** Keep drawing (sprites/textures) separate from logic where possible so unit tests can run without opening a game window (`final-project.pdf` slide 39).
+#### C1. Theme A (MANDATORY): Full Game-State Save / Load (`final-project.pdf` slide 22)
+Extend `SaveData` so mid-run saving persists **all** required state to disk:
+- `mapFile` (works for both `.properties` and `.tmx` maps!), `playerX`, `playerY`, `lives`, `score`, `elapsedTime`, `hasKey`, `usedPotion`, `usedSpeedBoost`, `boostTimeLeft`, and serialized enemy entries (`x,y,state` per enemy, plus saw positions/directions).
+- Clicking `CONTINUE` from launch (when no `pausedGame` is in RAM) restores the exact mid-run state.
 
----
+#### C2. Theme B (MANDATORY): Event System (`EventBus`) (`final-project.pdf` slide 23)
+Create a ~35-line pure-Java `EventBus`:
+- `subscribe(Class<T> eventType, Consumer<T> listener)` and `publish(Object event)`.
+- Events: `PlayerDamagedEvent`, `KeyCollectedEvent`, `PowerUpCollectedEvent`, `ScoreChangedEvent`, `LevelWonEvent`, `GameOverEvent`.
+- Have gameplay code publish events, and have `Hud` / `ScoreTracker` / audio / Theme B's chosen feature subscribe to them so gameplay code never calls UI code directly.
 
-## 4. Mandatory Advanced Systems (Required for 100%)
+#### C3. Theme B (CHOOSE-ONE): Pick **Achievements** (Recommended for 100%)
+- Load 4–5 achievements from `assets/config/achievements.properties` (e.g. `first_key`, `untouched_win`, `speed_runner`, `survivor_1hp`).
+- `AchievementManager` subscribes to `EventBus`, unlocks matching achievements, persists unlocked IDs, draws a 3-second banner on `Hud`, and lists unlocked/locked achievements on an `ACHIEVEMENTS` menu screen (`UiScreen` makes adding a menu screen ~25 lines!).
 
-The slides (`final-project.pdf` slides 21–25) mark **3 systems as MANDATORY** and **2 pairs as CHOOSE-ONE**. Missing any of these loses points from the 100% baseline.
+#### C4. Theme C (CHOOSE-ONE): Pick **Leaderboard + High-Score Screen** (Recommended for 100%)
+- Persist top 10 scores (`mapName`, `score`, `timeSeconds`, `date`) to disk when a level is won.
+- Add a `HIGH SCORES` button to `MenuScreen` and `GameWinScreen` using `UiScreen` to display the sorted top scores.
 
-### 4.1 Theme A (MANDATORY): Save & Load Full Game State
-- **What it means:** Save the *exact* mid-game state to a file on disk (JSON or `.properties`) so you can quit the game, reopen it, and continue right where you left off.
-- **What must be saved:** current map name, player `(x, y)`, lives, score, whether you have the key / power-ups, and each enemy's `(x, y)` and AI state.
-- **Right now:** `SaveData.java` only saves `lastLevel` and `highestUnlocked`.
-
-### 4.2 Theme B (MANDATORY): Event System (Publish / Subscribe)
-- **What it means in plain English:** Instead of `Player` or `GameScreen` directly telling `Hud`, `AudioManager`, and `Achievements` what to do, gameplay code shouts out an **event** (like `"KeyCollected"` or `"PlayerHit"`), and any system that cares **subscribes** (listens) to that event.
-- **Simple way to build it:**
-  - Create a small `EventBus` class with `subscribe(Class<T> type, Consumer<T> listener)` and `publish(Object event)`.
-  - Create simple event classes: `PlayerDamagedEvent`, `KeyCollectedEvent`, `ScoreChangedEvent`, `VictoryEvent`, `GameOverEvent`.
-  - `Hud`, `AudioManager`, and `Achievements` subscribe to these events.
-
-### 4.3 Theme B (CHOOSE-ONE): Pick ONE of these two
-- **Option 1 — Achievements:** Load a list of achievements from a file (e.g. `achievements.properties` or JSON) and unlock them when the `EventBus` fires matching events (e.g. `"Win a level without taking damage"`, `"Collect your first key"`). Show a small popup or achievements screen.
-- **Option 2 — Developer Console:** Press a key (like `` ` `` or `F1`) to open a text box where you can type commands like `heal`, `key`, `speed 400`, `god`. Store commands in a `HashMap<String, Command>` where `Command` is an interface with `execute(String[] args)`.
-- **Recommendation for beginners:** **Achievements** fits naturally with the Event System you already have to build!
-
-### 4.4 Theme C (CHOOSE-ONE): Pick ONE of these two
-- **Option 1 — Leaderboard + High-Score Screen:** Save the top 5–10 scores (player name / map / score / date) to a file on disk and add a `HIGH SCORES` button to the main menu that displays them sorted from highest to lowest.
-- **Option 2 — Character Progression + Skill Tree:** Earn XP during runs and spend it on upgrades (more max lives, faster sprint, shorter cooldown).
-- **Recommendation for beginners:** **Leaderboard + High-Score Screen** is much simpler, faster to build, and easy to test. *(Doing both well counts as Bonus points.)*
-
-### 4.5 Theme D (MANDATORY): Enemy AI State Machine (4 States)
-- **Right now:** `Enemy.java` patrols left and right near its spawn and chases the player when close. Explicit `EVADE` and `RETREAT` behaviors and a four-state state machine still need to be implemented.
-- **What it means:** Instead of one `if/else` in `Enemy.java`, give each enemy an `enum AiState { PATROL, ATTACK, EVADE, RETREAT }` with clear rules for switching between them:
-  - **`PATROL`**: Enemy walks back and forth between waypoints (or around its area) when the player is far away.
-  - **`ATTACK`**: Player comes within detection range -> enemy chases and attacks the player.
-  - **`EVADE`**: Player has an active power-up (like Shield/Invincibility) OR enemy is dodging a hazard -> enemy moves *away* from the player.
-  - **`RETREAT`**: Player gets too far away, or enemy hits a low-stamina/post-attack cooldown -> enemy returns back to its home/patrol area, then switches back to `PATROL`.
-- **Bonus tip:** Because `AiState` is pure Java logic, it is very easy to write JUnit tests for every transition!
+#### C5. Theme D (MANDATORY): 4-State Enemy AI State Machine ✅ (`final-project.pdf` slide 25)
+- **Done:** `Enemy.java` now uses `public enum AiState { PATROL, ATTACK, EVADE, RETREAT }` with pure-Java `Enemy.nextState(playerDistance, playerBoosted, offPatrolLine)`:
+  - `PATROL`: outside `CHASE_RANGE` and on patrol line.
+  - `ATTACK`: inside `CHASE_RANGE` and player is not speed-boosted.
+  - `EVADE`: inside `CHASE_RANGE` while `player.isSpeedBoosted()` -> moves away from player via `moveAway(...)`.
+  - `RETREAT`: outside `CHASE_RANGE` and off patrol line -> returns to `(homeX, homeY)`, then transitions back to `PATROL`.
 
 ---
 
-## 5. Documentation, Tests & Final Deliverables (`10%` + Presentation)
+### D. Required Unit Tests, Docs & Submission Hygiene
 
-### 5.1 `README.md` (Currently only 2 lines!)
-Must include all of these sections (`final-project.pdf` slides 16, 27, 36; deliverable slides 22, 28):
-- Project structure (what each folder/package does)
-- How to build and run (`./gradlew clean build`, `./gradlew lwjgl3:run`, `./gradlew lwjgl3:dist`) and required JDK version
-- Controls & default key bindings
-- Gameplay rules (obstacles, lives, cooldown, score, power-ups, reset rules)
-- `.properties` map format, object types `0–5`, validation rules, and maps folder path
-- Configuration file format (key bindings, save file)
-- Complete list of dependencies (must match `build.gradle` — no undeclared jars)
-- **Asset credits:** every external sprite, sound, music track, or tutorial adapted, with source + licence
-- Known limitations
-- Team member responsibilities (who built what)
-- Bonus features (if any, clearly labelled)
-
-### 5.2 UML Class Diagram & JavaDoc
-- **UML diagram:** Add an image or `.puml`/`.svg`/`.png` UML class diagram in the repo showing our **actual finished classes**, inheritance (`GameObject`), interfaces, and relationships.
-- **JavaDoc:** Add `/** ... */` comments on every class and every `public` method explaining what it does, its `@param` inputs, `@return` value, and any exceptions/side effects.
-
-### 5.3 Unit Tests (`core/src/test/`)
-We already have `TrapTest` and `MovementTest`. We should add JUnit tests for:
-- `.properties` map parser & validator (valid map, missing entry, missing exit, out-of-range value, duplicate coordinates, empty file, non-numeric value)
-- Key-bindings config loader (bad values fall back to defaults)
-- Collision rules (wall, locked vs. unlocked exit, obstacles, key)
-- Score calculation & reset rules
-- Enemy AI state machine (`PATROL` / `ATTACK` / `EVADE` / `RETREAT` transitions)
-
-### 5.4 Submission & Presentation Checklist (`final-project-deliverable.pdf`)
-- **Clean build check:** Test a fresh clone (`git clone` -> `./gradlew --no-daemon clean build` -> `./gradlew lwjgl3:run`) on **both Ubuntu and macOS**.
-- **Stack check:** Our `build.gradle` uses Java 21 / Gradle 9.8.0 / libGDX 1.14.2, whereas the slides list JDK 26 / Gradle 8.5 / libGDX 1.12.1 — ask your advisor/tutor if our versions are fine.
-- **Git hygiene:** Merge all branches into `submission` and tag `v1.0-final`. Remove unnecessary non-project files if not needed (`study-guides/`, `study-guides.zip`, `main.py`, the two PDFs).
-- **Screencast:** 5–7 minutes, 1080p MP4, named `<TeamName>-Maze Runner-FoP.mp4`, recorded from the `v1.0-final` tag (Intro 30s -> Gameplay victory + game-over 2–3m -> Technical/UML 1.5–2m -> Challenges 30–60s).
-- **Live presentation (20 min):** 5 min setup + 10 min talk/demo (1 stock map + 1 custom map) + 5 min individual Q&A. Remember: **70% of the presentation grade is individual**, so every member must be able to explain the code they wrote!
-- **Peer review:** Every team member must fill in the peer-review form before the presentation.
+1. **JUnit 5 Unit Tests (`core/src/test/java/`)** — Currently empty! Add tests for:
+   - `PropertiesMapLoaderTest`: valid map, empty file, missing entry, missing exit, inner (non-border) entry/exit, out-of-range value (`6`, `-1`), non-numeric value, **duplicate coordinates**, unreachable exit, and auto-key placement.
+   - `ControlsConfigTest`: valid bindings, invalid key fallback to default, corrupted input error handling.
+   - `EnemyAiStateTest`: `PATROL -> ATTACK -> EVADE -> RETREAT -> PATROL` state transitions without opening a libGDX window.
+   - `GameplayLogicTest`: `GameObject.overlaps`, `Trap` state cycle & hit debouncing, `Movement.moveWithSlide`, `ScoreTracker` math & reset rules, `EventBus` pub/sub + achievement unlock.
+2. **`README.md`, Final UML & JavaDoc:**
+   - Expand `README.md` with: Story summary (from `FleshBound_Story.txt`), project layout, exact JDK & Gradle build/run commands, controls & `controls.properties` format, gameplay/obstacle/score/reset rules, `.properties` map spec & validation rules, **complete dependency list matching `build.gradle`**, **external asset sources & licences**, known limitations, team member responsibilities, and clearly labeled **Bonus Features**.
+   - Commit a final **UML Class Diagram** (`docs/uml.png` or `uml.svg` + `.puml`) matching the finished classes.
+   - Add JavaDoc (`/** ... */` with `@param`, `@return`, side effects) on every class and `public` method.
+3. **Repo & Build Hygiene before Tagging `v1.0-final`:**
+   - **Check stack versions with advisor:** Our repo uses **JDK 21 / Gradle 9.8 / libGDX 1.14.2** (and `io.github.fourlastor:construo` in `lwjgl3/build.gradle`), whereas slide 17 lists template **JDK 26 (or JDK 17 IDE note) / Gradle 8.5 / libGDX 1.12.1** and slide 16 says *"Only approved libGDX extensions"*. Confirm with your advisor/tutor that our versions are accepted (and remove `construo` if unused, since `./gradlew lwjgl3:dist` only needs the standard `jar` task!).
+   - Rename `assets/Audio/Music/solitarieña.ogg` -> `solitariena.ogg` so non-ASCII filenames never break across Linux/macOS/Windows zips or filesystems.
+   - Untrack non-submission clutter (`git rm --cached`): `.serena/`, `lwjgl3/mygame.tiled-session`, `lwjgl3/mygame.tiled-project`, `assets/untitled.tiled-project`, `final-project*.pdf`, `study-guides/`, `study-guides.zip`, `main.py` (move story notes into `README.md` or `docs/`).
+   - Merge into `submission` branch, tag `v1.0-final`, test fresh clone in `/tmp/verify` (`./gradlew --no-daemon clean build && ./gradlew lwjgl3:run`) on Ubuntu + macOS, record the 5–7 min 1080p screencast (`<TeamName>-Maze Runner-FoP.mp4`), and submit peer reviews.
 
 ---
 
-## 6. Suggested Way to Split the Work (5-Person Team)
+## PART 2: Small, High-Value Bonus Features ⭐ (Up to +10% Extra)
 
-If you want to divide the remaining work cleanly among 5 teammates:
+> **Bonus Policy (`final-project-deliverable.pdf` slide 23):**
+> - Adds up to **~10%** on top of the project implementation grade.
+> - **Must be stable, documented, and integrated** — never ship a half-broken bonus feature.
+> - **Must be clearly labeled under a `## Bonus Features` heading in `README.md`** so the grader spots and credits every single one.
 
-1. **Person 1 — Maps & Config:** `.properties` map loader + validator, dynamic map folder menu, custom key-bindings config file + JUnit tests for both.
-2. **Person 2 — OOP & Core Gameplay:** `GameObject` hierarchy refactor, arrow keys + `Shift` sprint, locked exit wall collision, 3rd obstacle type, power-up collectable.
-3. **Person 3 — Enemy AI & Event System:** Enemy 4-state AI machine (`Patrol`/`Attack`/`Evade`/`Retreat`), `EventBus` publish/subscribe system + Achievements (Theme B) + JUnit tests.
-4. **Person 4 — Screens, Camera, Audio & HUD:** True Pause (`Esc` + `Continue`), Victory & Game-Over screens, camera zoom + small-map fix, HUD viewport fix + nearest-exit arrow, 3 music tracks + 4 SFX.
-5. **Person 5 — Save/Load, Score, Leaderboard & Docs:** Full game state save/load to disk (Theme A), Score system + Leaderboard screen (Theme C), `README.md`, UML diagram, JavaDoc pass, and clean-clone testing.
+Here are the **smallest, highest-ROI bonus features** explicitly named in the slides, ranked from **easiest/safest** to **medium**:
+
+### ⭐ Bonus 1: "The Devouring Light" Lamp Radius / Fog of War (~45 lines — Explicitly listed on Slide 33!)
+- **Why graders will love it:** Slide 33 explicitly names **`fog of war`** as a Bonus feature, AND it directly embodies `FleshBound_Story.txt` (*"humanoid beings whose heads are living lamps"*).
+- **How to build it with zero shaders or extra libraries:**
+  - Just like `Shadow.java` generates a 64×64 radial gradient `Pixmap` in 15 lines, generate a 512×512 black `Pixmap` with a soft transparent circle in the center (warm amber tint at the rim).
+  - Draw it centered over the player at the end of `renderWorld()` (before `Hud.draw()`), and optionally keep a `boolean[][] visited` grid so explored corridors stay dimly visible while unexplored rooms stay pitch black!
+  - *Tiny extra hook:* Picking up a `Potion` or `SpeedBoost` temporarily flares your lamp radius wider for 5 seconds.
+
+### ⭐ Bonus 2: Enemy Line-of-Sight Check (~25 lines — Explicitly listed on Slide 25!)
+- **Why graders will love it:** Slide 25 explicitly names **`line-of-sight checks`** as a Theme D Bonus, and it stops enemies from awkwardly chasing the player into solid walls from another room.
+- **How to build it:**
+  - Add a 20-line method `maze.hasLineOfSight(x1, y1, x2, y2)` that steps every `16px` along the segment from enemy center to player center and returns `false` if any point hits a wall tile.
+  - Enemy only transitions `PATROL -> ATTACK` when `distance < CHASE_RANGE && maze.hasLineOfSight(...)`. Pure math, zero assets, super easy to add 3 JUnit tests for!
+
+### ⭐ Bonus 3: Developer Console (`HashMap<String, Command>`) Alongside Achievements (~70 lines — Slide 23!)
+- **Why graders will love it:** Completing **both** Theme B options turns the second one into grade-lifting credit — **and** gives you an instant debug tool for your screencast & live presentation!
+- **How to build it:**
+  - Press `F1` (or `` ` ``) in `GameScreen` to toggle a single-line command bar rendered on `Hud` using `Gdx.input` `InputAdapter.keyTyped()`.
+  - Dispatch commands via `Map<String, Command> commands = new HashMap<>()`:
+    - `heal` (full lives), `key` (collects key), `god` (toggles invincibility), `speed` (triggers speed boost), `fog` (toggles fog of war), `tp_exit` (teleports near exit).
+
+### ⭐ Bonus 4: Second Enemy Archetype — "The Extinguished" Stalker (~45 lines — Explicitly listed on Slide 25!)
+- **Why graders will love it:** Slide 25 explicitly names **`multiple enemy archetypes with distinct behaviour trees`** as a Theme D Bonus, and *"The Extinguished"* are already in `FleshBound_Story.txt`!
+- **How to build it with zero new art files:**
+  - Subclass `Enemy` (or pass an `Archetype` strategy) and draw it with a dark ash-blue tint (`batch.setColor(0.45f, 0.55f, 0.75f, 0.9f)`).
+  - Distinct behaviour: stands completely motionless in the dark (`PATROL` = dormant ambush) until the player comes within a tight `110px` radius, then lunges at `1.6x` normal enemy speed (`ATTACK`), but immediately flees (`EVADE`) if the player sprints or has high flame/speed boost!
+
+### ⭐ Bonus 5: "Flame Burst" Defensive Stun Pulse (Simple Combat, ~50 lines — Explicitly listed on Slide 33!)
+- **Why graders will love it:** Slide 33 explicitly names **`combat`** as a Bonus feature, and an AoE light pulse avoids complex weapon hitboxes or directional sword sprites.
+- **How to build it:**
+  - Press `SPACE` (8-second cooldown shown as a small icon/timer on `Hud`) to emit an expanding golden ring around the player (`90px` radius) + SFX.
+  - Any enemy inside the radius is stunned for `2.0s` and forced into `EVADE` / `RETREAT`!
+
+### ⭐ Bonus 6: Grid A* Pathfinding for Enemies (~70 lines — Slide 25 Optional/Grade-Lifter)
+- **Why graders will love it:** Slide 25 highlights **`A* pathfinding on the maze grid, with a documented heuristic`** (Manhattan distance `|col1 - col2| + |row1 - row2|`), and it makes a fantastic **2-minute Technical Deep Dive** topic for the live presentation (`deliverable` slide 16)!
+- **How to build it:** Pure-Java `AStarPathfinder.findNextStep(boolean[][] passable, int startCol, int startRow, int goalCol, int goalRow)` used by `Enemy` during `ATTACK` and `RETREAT` so enemies route around corners instead of sliding into dead-end walls.
+
+### ⭐ Bonus 7: Doing Both Theme C Options — Lightweight 3-Upgrade XP Screen (~85 lines — Explicitly listed as BONUS on Slide 24!)
+- **Why graders will love it:** Slide 24 explicitly states: **`Doing both well is BONUS on top of the project component.`**
+- **How to build it simply:**
+  - Winning or finishing a run awards `XP = score / 10`, saved in `SaveData`.
+  - Add an `UPGRADES` screen extending `UiScreen` (just 3 `addButton` rows + `RESET` + `BACK` — zero custom UI widgets!):
+    1. *Vitality* (`+1` starting Max Life, max +2)
+    2. *Swift Flame* (`+10%` base walk speed, max +2)
+    3. *Lingering Oil* (`+2s` `SpeedBoost` duration, max +2)
+
+---
+
+## Suggested 5-Person Team Split (Must-Haves First, Bonus Second)
+
+1. **Person 1 — `.properties` Maps & Controls Config:**
+   - *Must-have:* `PropertiesMapLoader` + `MapValidator` (line-by-line duplicate check, outer-border entry/exit, BFS reachability, auto-spawn Key/Saw/Potion/SpeedBoost on `.properties` maps), dynamic `maps/` folder scan in `LevelSelectScreen`, `ControlsConfig` loader + JUnit tests.
+   - *Small bonus if done early:* **Bonus 3 (Developer Console `HashMap<String, Command>`)**.
+2. **Person 2 — Obstacles, Locked Exit & Power-Up Fixes:**
+   - *Must-have:* `SpeedBoost` pickup SFX + placement on all maps, give `Saw` oscillating movement + hit SFX + placement on all maps, make locked `exitAreas` block movement in `Maze.isAreaFree()`, distinct entry/exit rendering.
+   - *Small bonus if done early:* **Bonus 1 ("The Devouring Light" Fog of War radius)** or **Bonus 5 ("Flame Burst" stun pulse)**.
+3. **Person 3 — Event System & Achievements:**
+   - *Must-have:* Build `EventBus` (pub/sub), implement `AchievementManager` loaded from `achievements.properties` + JUnit tests for AI (`Enemy.nextState`) & events.
+   - *Small bonus if done early:* **Bonus 2 (Enemy Line-of-Sight)** + **Bonus 4 ("The Extinguished" 2nd enemy archetype)** (or **Bonus 6 A* pathfinding**).
+4. **Person 4 — Victory Flow, Camera Zoom & HUD:**
+   - *Must-have:* Show `GameWinScreen` on **every** map + non-looping `GameWin.wav` SFX, camera zoom (`MIN_ZOOM`/`MAX_ZOOM`) + small-map `updateCamera()` crash fix, move nearest-exit arrow + score display onto `Hud`.
+5. **Person 5 — Full Save/Load, Score, Leaderboard, Docs & Clean-Clone QA:**
+   - *Must-have:* `ScoreTracker` + reset rules, `Leaderboard` persistence + `HighScoreScreen` (Theme C), expand `SaveData` for full Theme A state (map file, score, power-ups, enemy states), complete `README.md` (with story, dependencies, asset credits, team roles), final UML diagram, JavaDoc pass, rename `solitarieña.ogg`, Git cleanup, and clean-clone build verification.
+   - *Small bonus if done early:* **Bonus 7 (3-button XP Upgrades screen using `UiScreen`)**.

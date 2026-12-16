@@ -3,20 +3,11 @@ package entities;
  * A speed power up in the level . Picking it up makes the player move faster for a few seconds
  * @author Zarifa
  */
-public class SpeedBoost {
-    private final float x; // center of the power-up in the world
-    private final float y;
+public class SpeedBoost extends GameObject {
     private boolean consumed;
 
-    public SpeedBoost(float x, float y){
-        this.x=x;
-        this.y=y;
-    }
-    public float getX() {
-        return x;
-    }
-    public float getY() {
-        return y;
+    public SpeedBoost(float x, float y) {
+        super(x, y, 24f, 24f);
     }
 
     public boolean isConsumed() {

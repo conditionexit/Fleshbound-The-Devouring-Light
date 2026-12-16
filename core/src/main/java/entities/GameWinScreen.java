@@ -15,10 +15,15 @@ public final class GameWinScreen extends UiScreen {
      *
      * @param game the main game instance used to switch screens
      */
-    public GameWinScreen(Main game) {
-        super(game, "YOU WIN!");
+    public GameWinScreen(Main game, float time, boolean counted, int rank) {
+        super(game, rank == 1 ? "YOU WIN! NEW BEST!" : rank > 1 ? "YOU WIN! RANK #" + rank : "YOU WIN!");
+
+        String t = RunTimer.format(time);
+        setSubtitle(counted ? "Congrats! You finished in " + t
+            : "Finished in " + t + " (not ranked)");
 
         addButton("PLAY AGAIN", () -> game.startNewGame());
+        addButton("LEADERBOARD", () -> game.showLeaderboard());
         addButton("LEVEL SELECT", () -> game.showLevelSelect());
         addButton("RETURN TO MENU", () -> game.showMenu());
     }
