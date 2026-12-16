@@ -63,7 +63,6 @@ public class Hud {
     public void dispose() {
         font.dispose();
         heartTex.dispose();
-        keyTex.dispose();
     }
 
 }
