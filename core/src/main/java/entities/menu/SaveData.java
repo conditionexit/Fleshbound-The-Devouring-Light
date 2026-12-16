@@ -2,6 +2,7 @@ package entities.menu;
 
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Preferences;
+import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.utils.Array;
 
 /**
@@ -87,7 +88,7 @@ public final class SaveData {
 
     /** Keeps a level number between 0 and the last level. */
     private static int clamp(int index) {
-        return Math.max(0, Math.min(index, LevelRegistry.count() - 1));
+        return MathUtils.clamp(index, 0, LevelRegistry.count() - 1);
     }
 
     /** One leaderboard entry. */
@@ -126,7 +127,13 @@ public final class SaveData {
         Score entry = new Score(time, System.currentTimeMillis());
         list.add(entry);
         list.sort((a, b) -> Float.compare(a.time, b.time));
-        int rank = list.indexOf(entry, true) + 1;
+        int rank = -1;
+        for (int i = 0; i < list.size; i++) {
+            if (list.get(i) == entry) {
+                rank = i + 1;
+                break;
+            }
+        }
         while (list.size > BOARD_SIZE) list.pop();
 
         StringBuilder sb = new StringBuilder();

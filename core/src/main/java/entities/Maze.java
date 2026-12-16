@@ -4,7 +4,6 @@ import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.files.FileHandle;
 import com.badlogic.gdx.graphics.OrthographicCamera;
 import com.badlogic.gdx.graphics.Texture;
-import com.badlogic.gdx.graphics.g2d.Animation;
 import com.badlogic.gdx.graphics.g2d.Sprite;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
@@ -13,18 +12,14 @@ import com.badlogic.gdx.maps.tiled.TiledMapTile;
 import com.badlogic.gdx.maps.tiled.TiledMapTileLayer;
 import com.badlogic.gdx.maps.tiled.TiledMapTileSet;
 import com.badlogic.gdx.maps.tiled.renderers.OrthogonalTiledMapRenderer;
-import com.badlogic.gdx.maps.tiled.tiles.AnimatedTiledMapTile;
 import com.badlogic.gdx.maps.tiled.tiles.StaticTiledMapTile;
 import com.badlogic.gdx.math.Rectangle;
 import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.utils.Array;
-import com.badlogic.gdx.utils.IntArray;
-import com.badlogic.gdx.utils.IntMap;
 import com.badlogic.gdx.utils.XmlReader;
 
 import java.io.IOException;
 import java.io.Reader;
-import java.util.ArrayDeque;
 import java.util.Properties;
 
 /**
@@ -52,8 +47,8 @@ public class Maze {
     final Array<Trap> traps = new Array<>();
     final Array<Saw> saws = new Array<>();
     public Vector2 keySpawn;             // null if the map has no key
-    public Vector2 potionSpawn;// null if the map has no potion
-    public Vector2 speedBoostSpawn;// null if the map has no speed power-up
+    public Vector2 potionSpawn;          // null if the map has no potion
+    public Vector2 speedBoostSpawn;      // null if the map has no speed power-up
     public Rectangle exitArea;           // null if the map has no exit
 
     /**
@@ -64,7 +59,7 @@ public class Maze {
      *                  "level1.properties" both load level1.properties.
      */
     public Maze(String levelFile) {
-        String file = levelFile.replaceAll("\\.tmx$", ".properties");
+        String file = levelFile.endsWith(".tmx") ? levelFile.replace(".tmx", ".properties") : levelFile;
         map = new TiledMap();
         Array<Texture> textures = new Array<>();
         map.setOwnedResources(textures);
@@ -117,100 +112,35 @@ public class Maze {
         return Float.parseFloat(p.getProperty(key, "0"));
     }
 
-    /** Finds an image path written relative to its .tsx file, including "../" parts. */
-    private static FileHandle imageFile(FileHandle tsx, String relative) {
-        String full = tsx.parent().path();
-        full = full.isEmpty() ? relative : full + "/" + relative;
-        ArrayDeque<String> parts = new ArrayDeque<>();
-        for (String part : full.replace('\\', '/').split("/")) {
-            if (part.isEmpty() || part.equals(".")) continue;
-            if (part.equals("..") && !parts.isEmpty() && !parts.peekLast().equals("..")) parts.removeLast();
-            else parts.addLast(part);
-        }
-        return Gdx.files.internal(String.join("/", parts));
-    }
-
-    private static Texture loadTexture(FileHandle file, Array<Texture> textures) {
-        Texture texture = new Texture(file);
-        texture.setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest);
-        textures.add(texture);
-        return texture;
-    }
-
-    /** Reads one .tsx tileset: its pictures, its tiles and its animations. */
+    /** Reads one .tsx tileset: its picture and its grid of tiles. */
     private void loadTileset(String source, int firstGid, Array<Texture> textures) {
         FileHandle file = Gdx.files.internal(source);
         XmlReader.Element root = new XmlReader().parse(file);
+        XmlReader.Element sheet = root.getChildByName("image");
+        if (sheet == null) return;
+
+        // One big picture cut into a grid of tiles.
+        Texture texture = new Texture(file.sibling(sheet.getAttribute("source")));
+        texture.setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest);
+        textures.add(texture);
+
+        int tw = root.getIntAttribute("tilewidth", 0);
+        int th = root.getIntAttribute("tileheight", 0);
+        int margin = root.getIntAttribute("margin", 0);
+        int spacing = root.getIntAttribute("spacing", 0);
 
         TiledMapTileSet set = new TiledMapTileSet();
         set.setName(root.getAttribute("name", ""));
-        set.getProperties().put("firstgid", firstGid);
 
-        float offsetX = 0, offsetY = 0;
-        XmlReader.Element offset = root.getChildByName("tileoffset");
-        if (offset != null) {
-            offsetX = offset.getIntAttribute("x", 0);
-            offsetY = -offset.getIntAttribute("y", 0);
-        }
-
-        XmlReader.Element sheet = root.getChildByName("image");
-        if (sheet != null) {
-            // One big picture cut into a grid of tiles.
-            Texture texture = loadTexture(imageFile(file, sheet.getAttribute("source")), textures);
-            int tw = root.getIntAttribute("tilewidth", 0);
-            int th = root.getIntAttribute("tileheight", 0);
-            int margin = root.getIntAttribute("margin", 0);
-            int spacing = root.getIntAttribute("spacing", 0);
-
-            int id = firstGid;
-            for (int y = margin; y + th <= texture.getHeight(); y += th + spacing) {
-                for (int x = margin; x + tw <= texture.getWidth(); x += tw + spacing) {
-                    addTile(set, id++, new TextureRegion(texture, x, y, tw, th), offsetX, offsetY);
-                }
+        int id = firstGid;
+        for (int y = margin; y + th <= texture.getHeight(); y += th + spacing) {
+            for (int x = margin; x + tw <= texture.getWidth(); x += tw + spacing) {
+                StaticTiledMapTile tile = new StaticTiledMapTile(new TextureRegion(texture, x, y, tw, th));
+                tile.setId(id);
+                set.putTile(id++, tile);
             }
         }
-
-        // Tilesets where every tile is its own picture.
-        for (XmlReader.Element t : root.getChildrenByName("tile")) {
-            XmlReader.Element image = t.getChildByName("image");
-            if (image == null) continue;
-            Texture texture = loadTexture(imageFile(file, image.getAttribute("source")), textures);
-            TextureRegion region = new TextureRegion(texture,
-                t.getIntAttribute("x", 0), t.getIntAttribute("y", 0),
-                t.getIntAttribute("width", texture.getWidth()),
-                t.getIntAttribute("height", texture.getHeight()));
-            addTile(set, firstGid + t.getIntAttribute("id"), region, offsetX, offsetY);
-        }
-
-        // Animations are built last, because their frames are the tiles made above.
-        IntMap<AnimatedTiledMapTile> animated = new IntMap<>();
-        for (XmlReader.Element t : root.getChildrenByName("tile")) {
-            XmlReader.Element animation = t.getChildByName("animation");
-            if (animation == null) continue;
-
-            Array<StaticTiledMapTile> frames = new Array<>();
-            IntArray intervals = new IntArray();
-            for (XmlReader.Element f : animation.getChildrenByName("frame")) {
-                frames.add((StaticTiledMapTile) set.getTile(firstGid + f.getIntAttribute("tileid")));
-                intervals.add(f.getIntAttribute("duration"));
-            }
-            AnimatedTiledMapTile tile = new AnimatedTiledMapTile(intervals, frames);
-            tile.setId(firstGid + t.getIntAttribute("id"));
-            animated.put(tile.getId(), tile);
-        }
-        for (IntMap.Entry<AnimatedTiledMapTile> e : animated) {
-            set.putTile(e.key, e.value);
-        }
-
         map.getTileSets().addTileSet(set);
-    }
-
-    private static void addTile(TiledMapTileSet set, int id, TextureRegion region, float offsetX, float offsetY) {
-        StaticTiledMapTile tile = new StaticTiledMapTile(region);
-        tile.setId(id);
-        tile.setOffsetX(offsetX);
-        tile.setOffsetY(offsetY);
-        set.putTile(id, tile);
     }
 
     private TiledMapTileLayer loadLayer(Properties p, String name, int width, int height, int tileW, int tileH) {
@@ -230,7 +160,7 @@ public class Maze {
 
             TiledMapTileLayer.Cell cell = new TiledMapTileLayer.Cell();
             cell.setTile(tile);
-            applyFlip(cell, flips == null ? 0 : Integer.parseInt(flips[i]));
+            if (flips != null) applyFlip(cell, Integer.parseInt(flips[i]));
             // Tiled counts rows from the top, libGDX counts them from the bottom.
             layer.setCell(i % width, height - 1 - i / width, cell);
         }
@@ -265,21 +195,17 @@ public class Maze {
             float w = floatOf(p, k + "width");
             float h = floatOf(p, k + "height");
             float x = floatOf(p, k + "x");
-            float y = mapPixelHeight - floatOf(p, k + "y");
-            boolean tileObject = p.containsKey(k + "gid");
-            // In Tiled a rectangle's y is its top edge, but a tile object's y is its bottom edge.
-            Rectangle r = new Rectangle(x, tileObject ? y : y - h, w, h);
-            float ox = r.x;
-            float oy = tileObject ? y : r.y;
+            // In Tiled a rectangle's y is its top edge, so subtract height for libGDX's bottom-left y.
+            float y = mapPixelHeight - floatOf(p, k + "y") - h;
 
-            if ("player_spawn".equals(name)) playerSpawn.set(ox, oy);
-            if ("enemy".equals(type)) enemySpawns.add(new Vector2(ox, oy));
-            if ("key".equals(type)) keySpawn = new Vector2(ox, oy);
-            if ("potion".equals(type)) potionSpawn = new Vector2(ox, oy);
-            if ("speedboost".equals(type)) speedBoostSpawn = new Vector2(ox, oy);
-            if ("trap".equals(type)) traps.add(new Trap(r.x, r.y, r.width, r.height));
-            if ("saw".equals(type)) saws.add(new Saw(r.x, r.y, 32));
-            if ("exit".equals(name)) exitArea = new Rectangle(r);
+            if ("player_spawn".equals(name)) playerSpawn.set(x, y);
+            else if ("enemy".equals(type)) enemySpawns.add(new Vector2(x, y));
+            else if ("key".equals(type)) keySpawn = new Vector2(x, y);
+            else if ("potion".equals(type)) potionSpawn = new Vector2(x, y);
+            else if ("speedboost".equals(type)) speedBoostSpawn = new Vector2(x, y);
+            else if ("trap".equals(type)) traps.add(new Trap(x, y, w, h));
+            else if ("saw".equals(type)) saws.add(new Saw(x, y, 32));
+            else if ("exit".equals(name)) exitArea = new Rectangle(x, y, w, h);
         }
     }
 
@@ -289,10 +215,12 @@ public class Maze {
 
     // ---------- size ----------
 
-    public float pixelWidth()  { return walls.getWidth()  * walls.getTileWidth(); }
-    public float pixelHeight() { return walls.getHeight() * walls.getTileHeight(); }
+    public int cols()          { return walls.getWidth(); }
     public int rows()          { return walls.getHeight(); }
+    public float tileWidth()   { return walls.getTileWidth(); }
     public float tileHeight()  { return walls.getTileHeight(); }
+    public float pixelWidth()  { return cols() * tileWidth(); }
+    public float pixelHeight() { return rows() * tileHeight(); }
 
     // ---------- collision ----------
 
@@ -306,8 +234,8 @@ public class Maze {
             return false;
         }
 
-        float tw = walls.getTileWidth();
-        float th = walls.getTileHeight();
+        float tw = tileWidth();
+        float th = tileHeight();
 
         // Find which tile columns and rows the rectangle covers.
         // The "- 0.001f" stops a rectangle that ends exactly on a tile edge
@@ -370,30 +298,7 @@ public class Maze {
         }
     }
 
-    // ---------- animations ----------
-
-    /**
-     * Builds a walking animation from an animated tile in a tileset (made in Tiled).
-     *
-     * @param tilesetName for example "rekindled" or "chirurgeons"
-     * @param localId     number of the animated tile inside that tileset
-     */
-    public Animation<TextureRegion> animation(String tilesetName, int localId) {
-        TiledMapTileSet tileset = map.getTileSets().getTileSet(tilesetName);
-        // All tilesets share one numbering, and "firstgid" is where this tileset starts.
-        int firstGid = tileset.getProperties().get("firstgid", Integer.class);
-        AnimatedTiledMapTile tile = (AnimatedTiledMapTile) tileset.getTile(firstGid + localId);
-
-        Array<TextureRegion> frames = new Array<>();
-        for (StaticTiledMapTile frame : tile.getFrameTiles()) {
-            frames.add(frame.getTextureRegion());
-        }
-
-        float frameTime = tile.getAnimationIntervals()[0] / 1000f; // milliseconds to seconds
-        return new Animation<>(frameTime, frames, Animation.PlayMode.LOOP);
-    }
-
-    /** Frees the map and its renderer. The map also owns the character pictures. */
+    /** Frees the map and its renderer. */
     public void dispose() {
         if (map != null) map.dispose();
         if (renderer != null) renderer.dispose();

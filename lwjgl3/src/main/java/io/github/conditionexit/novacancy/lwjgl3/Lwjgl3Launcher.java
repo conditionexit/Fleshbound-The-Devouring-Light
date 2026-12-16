@@ -35,7 +35,7 @@ public class Lwjgl3Launcher {
         //// useful for testing performance, but can also be very stressful to some hardware.
         //// You may also need to configure GPU drivers to fully disable Vsync; this can cause screen tearing.
 
-        configuration.setWindowedMode(1200, 1080); // initial windows size before DisplaySettings.load() possibly overrides it.
+        configuration.setWindowedMode(1280, 720); // initial windows size before DisplaySettings.load() possibly overrides it.
         //// You can change these files; they are in lwjgl3/src/main/resources/ .
         //// They can also be loaded from the root of assets/ .
 

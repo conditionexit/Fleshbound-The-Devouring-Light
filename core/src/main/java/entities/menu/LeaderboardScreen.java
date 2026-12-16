@@ -16,13 +16,12 @@ public final class LeaderboardScreen extends UiScreen {
 
         Array<SaveData.Score> scores = game.save().leaderboard();
         if (scores.size == 0) {
-            addButton("NO TIMES YET", false, () -> { });
+            addLabel("NO TIMES YET");
         }
         SimpleDateFormat fmt = new SimpleDateFormat("dd.MM.yyyy");
         for (int i = 0; i < Math.min(SHOWN, scores.size); i++) {
             SaveData.Score s = scores.get(i);
-            addButton((i + 1) + ".  " + RunTimer.format(s.time) + "   " + fmt.format(new Date(s.date)),
-                false, () -> { }); // disabled = grey text, not clickable
+            addLabel((i + 1) + ".  " + RunTimer.format(s.time) + "   " + fmt.format(new Date(s.date))); // grey text, not clickable
         }
         addButton("BACK", () -> game.showMenu());
     }

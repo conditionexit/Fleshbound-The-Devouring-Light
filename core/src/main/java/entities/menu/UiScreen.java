@@ -6,6 +6,7 @@ import com.badlogic.gdx.ScreenAdapter;
 import com.badlogic.gdx.graphics.GL20;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.utils.Array;
 import com.badlogic.gdx.utils.viewport.FitViewport;
@@ -61,6 +62,17 @@ public class UiScreen extends ScreenAdapter {
         items.add(item);
     }
 
+    /** Adds a non-clickable text row (grey). */
+    protected void addLabel(String text) {
+        addButton(text, false, null);
+    }
+
+    /** Clears all menu rows so a screen can rebuild its labels in place. */
+    protected void clearItems() {
+        items.clear();
+        dragging = -1;
+    }
+
     /** Adds a slider. The id is passed to getSliderValue / setSliderValue. */
     protected void addSlider(String text, int sliderId) {
         MenuItem item = new MenuItem();
@@ -99,7 +111,7 @@ public class UiScreen extends ScreenAdapter {
 
         // The slider bar starts at x = 320 and is 200 pixels long.
         // This turns the mouse x into a value from 0 to 1.
-        float sliderValue = Math.max(0, Math.min(1, (mouse.x - 320) / 200));
+        float sliderValue = MathUtils.clamp((mouse.x - 320) / 200, 0, 1);
 
         // Keep moving the dragged slider until the mouse button is released.
         if (dragging != -1) {
@@ -149,7 +161,9 @@ public class UiScreen extends ScreenAdapter {
         batch.end();
 
         // Run the button action after drawing, because it may change the screen.
-        if (clicked != -1) items.get(clicked).action.run();
+        if (clicked != -1 && items.get(clicked).action != null) {
+            items.get(clicked).action.run();
+        }
     }
 
     @Override

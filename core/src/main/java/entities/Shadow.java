@@ -28,8 +28,9 @@ public final class Shadow {
                 float distance = (dx * dx + dy * dy) / (c * c);
                 // How dark this pixel is: at most 45%, and 0 outside the circle.
                 float alpha = Math.max(0f, 1f - distance) * 0.45f;
-                // The color is a number 0xRRGGBBAA: red, green, blue = 0 (black), only alpha is set.
-                pm.drawPixel(px, py, (int) (alpha * 255));
+                // Black pixel with only the alpha fading out to the edge.
+                pm.setColor(0f, 0f, 0f, alpha);
+                pm.drawPixel(px, py);
             }
         }
         tex = new Texture(pm);

@@ -1,13 +1,22 @@
 package entities;
 
+import org.w3c.dom.Element;
+import org.w3c.dom.NodeList;
+
 import javax.xml.parsers.DocumentBuilderFactory;
-import org.w3c.dom.*;
-import java.io.*;
-import java.util.*;
+import java.io.BufferedWriter;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.OutputStreamWriter;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 
 public class TmxToProperties {
 
-    static final String DIR = "/home/admin_test/Downloads/2dgame/No-Vacancy/assets/";
+    static final String DIR = "assets/";
     static final String[] LEVELS = {"level1", "level2", "level3"};
 
     static final long GID_MASK = 0x1FFFFFFFL;
@@ -55,25 +64,26 @@ public class TmxToProperties {
             names.add(name);
             String p = "layer." + name + ".";
 
-            NodeList props = layer.getElementsByTagName("property");
-            for (int j = 0; j < props.getLength(); j++) {
-                Element pr = (Element) props.item(j);
-                out.put(p + pr.getAttribute("name"), propertyValue(pr));
-            }
+            addProperties(layer, p, out);
 
             String csv = layer.getElementsByTagName("data").item(0)
                 .getTextContent().replaceAll("\\s+", "");
             String[] cells = csv.split(",");
-            if (cells.length != w * h)
+            if (cells.length != w * h) {
                 throw new IllegalStateException(name + ": expected " + (w * h) + " got " + cells.length);
+            }
 
-            StringBuilder gids = new StringBuilder(), flips = new StringBuilder();
+            StringBuilder gids = new StringBuilder();
+            StringBuilder flips = new StringBuilder();
             boolean anyFlip = false;
             for (int k = 0; k < cells.length; k++) {
                 long raw = Long.parseLong(cells[k]);
                 int flip = flipOf(raw);
-                anyFlip |= flip != 0;
-                if (k > 0) { gids.append(','); flips.append(','); }
+                if (flip != 0) anyFlip = true;
+                if (k > 0) {
+                    gids.append(',');
+                    flips.append(',');
+                }
                 gids.append(raw & GID_MASK);
                 flips.append(flip);
             }
@@ -85,50 +95,61 @@ public class TmxToProperties {
         // objects (running index, because ids/names are duplicated)
         NodeList objs = map.getElementsByTagName("object");
         out.put("object.count", String.valueOf(objs.getLength()));
+        String[] attrs = {"name", "type", "x", "y", "width", "height"};
         for (int i = 0; i < objs.getLength(); i++) {
             Element o = (Element) objs.item(i);
             String p = "object." + i + ".";
-            for (String a : new String[]{"name", "type", "x", "y", "width", "height"})
+            for (String a : attrs) {
                 if (o.hasAttribute(a)) out.put(p + a, o.getAttribute(a));
-
-            if (!o.hasAttribute("type") && o.hasAttribute("class"))
+            }
+            if (!o.hasAttribute("type") && o.hasAttribute("class")) {
                 out.put(p + "type", o.getAttribute("class"));
-
-            if (o.hasAttribute("gid")) {
-                long raw = Long.parseLong(o.getAttribute("gid"));
-                out.put(p + "gid", String.valueOf(raw & GID_MASK));
-                if (flipOf(raw) != 0) out.put(p + "flip", String.valueOf(flipOf(raw)));
             }
-
-            NodeList props = o.getElementsByTagName("property");
-            for (int j = 0; j < props.getLength(); j++) {
-                Element pr = (Element) props.item(j);
-                out.put(p + pr.getAttribute("name"), propertyValue(pr));
-            }
+            addProperties(o, p, out);
         }
 
-        // store() escapes special characters so Properties.load() reads them back correctly
-        Properties result = new Properties() {
-            @Override
-            public Set<Map.Entry<Object, Object>> entrySet() {
-                Set<Map.Entry<Object, Object>> ordered = new LinkedHashSet<>();
-                out.forEach((k, v) -> ordered.add(new AbstractMap.SimpleEntry<>(k, v)));
-                return ordered;
+        // Write key=value lines in order, escaping special characters so Properties.load() reads them back correctly.
+        try (BufferedWriter writer = new BufferedWriter(
+                new OutputStreamWriter(new FileOutputStream(outPath), StandardCharsets.UTF_8))) {
+            for (Map.Entry<String, String> entry : out.entrySet()) {
+                writer.write(escape(entry.getKey(), true));
+                writer.write('=');
+                writer.write(escape(entry.getValue(), false));
+                writer.newLine();
             }
-        };
-        result.putAll(out);
-        try (Writer writer = new OutputStreamWriter(new FileOutputStream(outPath), "UTF-8")) {
-            result.store(writer, null);
+        }
+    }
+
+    static void addProperties(Element parent, String prefix, Map<String, String> out) {
+        NodeList props = parent.getElementsByTagName("property");
+        for (int j = 0; j < props.getLength(); j++) {
+            Element pr = (Element) props.item(j);
+            out.put(prefix + pr.getAttribute("name"), propertyValue(pr));
         }
     }
 
     static int flipOf(long raw) {
-        return ((raw & FLIP_H) != 0 ? 1 : 0)
-            | ((raw & FLIP_V) != 0 ? 2 : 0)
-            | ((raw & FLIP_D) != 0 ? 4 : 0);
+        int flip = 0;
+        if ((raw & FLIP_H) != 0) flip += 1;
+        if ((raw & FLIP_V) != 0) flip += 2;
+        if ((raw & FLIP_D) != 0) flip += 4;
+        return flip;
     }
 
     static String propertyValue(Element pr) {
         return pr.hasAttribute("value") ? pr.getAttribute("value") : pr.getTextContent();
+    }
+
+    static String escape(String text, boolean isKey) {
+        StringBuilder sb = new StringBuilder(text.length());
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (c == '\\') sb.append("\\\\");
+            else if (c == '\n') sb.append("\\n");
+            else if (c == '\r') sb.append("\\r");
+            else if (isKey && (c == '=' || c == ':' || c == ' ')) sb.append('\\').append(c);
+            else sb.append(c);
+        }
+        return sb.toString();
     }
 }

@@ -13,16 +13,20 @@ public final class SettingsScreen extends UiScreen {
     public SettingsScreen(Main game) {
         super(game, "SETTINGS");
         audio = game.audio();
+        rebuild();
+    }
+
+    /** Rebuilds the menu rows so toggle labels show the latest values. */
+    private void rebuild() {
+        clearItems();
 
         addSlider("MASTER", MASTER);
         addSlider("MUSIC", MUSIC);
         addSlider("SFX", SFX);
 
-        // After each of these buttons we open the settings screen again,
-        // so the button texts are created again with the new values.
         addButton(audio.isMuted() ? "MUTE: ON" : "MUTE: OFF", () -> {
             audio.setMuted(!audio.isMuted());
-            game.showSettings();
+            rebuild();
         });
 
         boolean fullscreen = DisplaySettings.isFullscreen();
@@ -30,12 +34,12 @@ public final class SettingsScreen extends UiScreen {
         addButton(fullscreen ? "RESOLUTION: FULLSCREEN" : "RESOLUTION: " + mode.w + "x" + mode.h, () -> {
             if (DisplaySettings.isFullscreen()) DisplaySettings.setFullscreen(false);
             else DisplaySettings.nextMode();
-            game.showSettings();
+            rebuild();
         });
 
         addButton(fullscreen ? "FULLSCREEN: ON" : "FULLSCREEN: OFF", () -> {
             DisplaySettings.setFullscreen(!DisplaySettings.isFullscreen());
-            game.showSettings();
+            rebuild();
         });
 
         addButton("BACK", () -> game.showMenu());

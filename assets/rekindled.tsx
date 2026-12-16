@@ -2,8 +2,8 @@
 <!-- Rows: down, left, right, up. Four pictures per row, 120 ms per picture.
      Java selects animation definitions 3, 7, 11 and 15 using local tile IDs.
      These frame sizes describe the source image; Java W and H set display size. -->
-<tileset version="1.10" tiledversion="1.12.2" name="rekindled" tilewidth="221" tileheight="443" tilecount="16" columns="4">
- <image source="rekindled_walk.png" width="887" height="1774"/>
+<tileset version="1.10" tiledversion="1.12.2" name="rekindled" tilewidth="111" tileheight="222" tilecount="16" columns="4">
+ <image source="rekindled_walk.png" width="444" height="888"/>
  <!-- Down: play the following four frames in order, then repeat. -->
  <tile id="3">
   <animation>

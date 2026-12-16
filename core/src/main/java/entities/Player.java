@@ -3,17 +3,23 @@ package entities;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
 import com.badlogic.gdx.audio.Sound;
+import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.Animation;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
+import com.badlogic.gdx.math.Rectangle;
 import com.badlogic.gdx.math.Vector2;
+import com.badlogic.gdx.utils.Array;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * The character the player controls with W, A, S, D or the arrow keys.
  * Holding Shift makes it sprint.
  * It walks, plays footstep sounds, has lives and blinks after getting hit.
  */
-public class Player extends GameObject{
+public class Player extends GameObject {
     // Size of the picture on screen, in pixels.
     public static final float W = 32f, H = 66f;
     static final float SPEED = 250f; // pixels per second
@@ -26,9 +32,9 @@ public class Player extends GameObject{
 
     public static final int MAX_LIVES = 6;
 
-    private static final float BOOST_MULTIPLIER=1.8f;
-    public static final float BOOST_DURATION=5f;
-    private float boostTimeLeft=0f;
+    private static final float BOOST_MULTIPLIER = 1.8f;
+    private static final float BOOST_DURATION = 5f;
+    private float boostTimeLeft = 0f;
 
     private final Maze maze;
 
@@ -36,32 +42,41 @@ public class Player extends GameObject{
     private float hitCooldown = 0f; // seconds left where enemies cannot hurt us
 
     // One walking animation per direction: 0 down, 1 left, 2 right, 3 up.
-    // Java does not allow "new Animation<TextureRegion>[4]", so we make a plain
-    // array and hide the warning.
-    @SuppressWarnings("unchecked")
-    private final Animation<TextureRegion>[] walk = new Animation[4];
+    private final Texture walkSheet;
+    private final List<Animation<TextureRegion>> walk;
     private int dir = 0;          // which direction we are facing
     private float stateTime;      // how long we have been walking, picks the animation frame
     private boolean moving;
 
     private final Sound stepSound;
-    private long stepId = -1;     // id of the playing footstep loop, needed to stop it
-    private boolean stepPlaying = false;
+    private long stepId = -1;     // id of the playing footstep loop (-1 when stopped)
     private float sfxVolume = 1f; // from the settings, 0 to 1
 
     public Player(Maze maze) {
         super(0f, 0f, W, H);
         this.maze = maze;
 
-        // The animated tiles 3, 7, 11 and 15 in rekindled.tsx are the four walking animations.
-        walk[0] = maze.animation("rekindled", 3);    // down
-        walk[1] = maze.animation("rekindled", 7);    // left
-        walk[2] = maze.animation("rekindled", 11);   // right
-        walk[3] = maze.animation("rekindled", 15);   // up
+        // Rows in rekindled_walk.png are down, left, right, up (4 frames of 111x222 each).
+        walkSheet = new Texture("rekindled_walk.png");
+        walkSheet.setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest);
+        walk = loadWalkAnimations(walkSheet, 111, 222, 0);
 
-        stepSound = Gdx.audio.newSound(Gdx.files.internal("Sounds/StepSound.wav"));
+        stepSound = Gdx.audio.newSound(Gdx.files.internal("Sounds/StepSound.ogg"));
 
         respawn();
+    }
+
+    /** Cuts a 4x4 walk sprite sheet (down, left, right, up) into 4 looping animations. */
+    static List<Animation<TextureRegion>> loadWalkAnimations(Texture sheet, int frameW, int frameH, int margin) {
+        List<Animation<TextureRegion>> animations = new ArrayList<>();
+        for (int row = 0; row < 4; row++) {
+            Array<TextureRegion> frames = new Array<>();
+            for (int col = 0; col < 4; col++) {
+                frames.add(new TextureRegion(sheet, margin + col * frameW, margin + row * frameH, frameW, frameH));
+            }
+            animations.add(new Animation<>(0.12f, frames, Animation.PlayMode.LOOP));
+        }
+        return animations;
     }
 
     /** Moves the player to the spawn point of the map. */
@@ -79,7 +94,7 @@ public class Player extends GameObject{
      */
     public void update(float dt) {
         hitCooldown = Math.max(0f, hitCooldown - dt);
-        boostTimeLeft = Math.max(0f,boostTimeLeft -dt);
+        boostTimeLeft = Math.max(0f, boostTimeLeft - dt);
 
         boolean up = Gdx.input.isKeyPressed(Input.Keys.W) || Gdx.input.isKeyPressed(Input.Keys.UP);
         boolean down = Gdx.input.isKeyPressed(Input.Keys.S) || Gdx.input.isKeyPressed(Input.Keys.DOWN);
@@ -122,12 +137,11 @@ public class Player extends GameObject{
 
     /** Starts the footstep loop when we start walking and stops it when we stop. */
     private void updateStepSound() {
-        if (moving && !stepPlaying) {
+        if (moving && stepId == -1) {
             stepId = stepSound.loop(0.14f * sfxVolume);
-            stepPlaying = true;
-        } else if (!moving && stepPlaying) {
+        } else if (!moving && stepId != -1) {
             stepSound.stop(stepId);
-            stepPlaying = false;
+            stepId = -1;
         }
     }
 
@@ -145,22 +159,35 @@ public class Player extends GameObject{
         boolean blinking = hitCooldown > 0 && (int) (hitCooldown / 0.15f) % 2 == 0;
         if (blinking) {
             batch.setColor(1f, 1f, 1f, 0.35f); // 35% visible
-        }
-        else if (isSpeedBoosted()) {
+        } else if (isSpeedBoosted()) {
             batch.setColor(0.6f, 1f, 1f, 1f);
         }
 
-        batch.draw(walk[dir].getKeyFrame(stateTime), x, y, W, H);
+        batch.draw(walk.get(dir).getKeyFrame(stateTime), x, y, W, H);
 
         batch.setColor(1f, 1f, 1f, 1f); // back to normal so other things are not see-through
     }
+
+    public float feetX() { return x + HITBOX_OFFSET_X; }
+    public float feetY() { return y + HITBOX_OFFSET_Y; }
 
     /**
      * The tile row the feet are in. GameScreen uses it to draw the player
      * in front of or behind walls.
      */
     public int feetRow() {
-        return (int) ((y + HITBOX_OFFSET_Y) / maze.tileHeight());
+        return (int) (feetY() / maze.tileHeight());
+    }
+
+    /** Returns true if the player's feet hitbox overlaps another game object. */
+    public boolean hitsFeet(GameObject other) {
+        return other.overlaps(feetX(), feetY(), HITBOX_WIDTH, HITBOX_HEIGHT);
+    }
+
+    /** Returns true if the player's feet hitbox overlaps the given rectangle. */
+    public boolean hitsFeet(Rectangle rect) {
+        return feetX() < rect.x + rect.width && feetX() + HITBOX_WIDTH > rect.x
+            && feetY() < rect.y + rect.height && feetY() + HITBOX_HEIGHT > rect.y;
     }
 
     /** Returns true if the player's feet hitbox would not touch a wall at (px, py). */
@@ -168,23 +195,18 @@ public class Player extends GameObject{
         return maze.isAreaFree(px + HITBOX_OFFSET_X, py + HITBOX_OFFSET_Y, HITBOX_WIDTH, HITBOX_HEIGHT);
     }
 
-    /** Loses a life from an enemy, then cannot be hit again for 2 seconds. */
-    public void takeDamage() {
-        if (hitCooldown > 0) return;
+    /** Loses a life from an enemy or hazard, then cannot be hit again for 2 seconds. */
+    public boolean takeDamage() {
+        if (hitCooldown > 0) return false;
         lives--;
         hitCooldown = 2f;
+        return true;
     }
-
-//    /** Loses a life from a trap. The trap itself makes sure it only hits once. */
-//    void takeTrapHit() {
-//        lives--;
-//        hitCooldown = 2f; // starts blinking when player is hit by the trap
-//    }
 
     /** Changes the footstep volume, even if the sound is already playing. */
     void setSfxVolume(float volume) {
         sfxVolume = volume;
-        if (stepPlaying) stepSound.setVolume(stepId, 0.14f * sfxVolume);
+        if (stepId != -1) stepSound.setVolume(stepId, 0.14f * sfxVolume);
     }
 
     /** Stops the footstep sound, for example when the game is paused. */
@@ -201,6 +223,7 @@ public class Player extends GameObject{
     public void applySpeedBoost() {
         boostTimeLeft = BOOST_DURATION;
     }
+
     public boolean isSpeedBoosted() {
         return boostTimeLeft > 0f;
     }
@@ -213,16 +236,9 @@ public class Player extends GameObject{
         return lives;
     }
 
-    /** Full lives, no blinking, back to the spawn point. Used when the level restarts. */
-    public void reset() {
-        boostTimeLeft = 0f;
-        lives = MAX_LIVES;
-        hitCooldown = 0f;
-        respawn();
-    }
-
-    /** Frees the footstep sound. The pictures belong to the maze, not to the player. */
+    /** Frees the sprite sheet and footstep sound. */
     public void dispose() {
+        walkSheet.dispose();
         stepSound.dispose();
     }
 }

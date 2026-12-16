@@ -191,9 +191,8 @@ public class Main extends Game {
 
     public void startLevel(int index) {
         if (!LevelRegistry.isValid(index)) return; // validates index
-        discardPausedGame(); // clears and paused game states
         save.clearProgress(); // wipes mid-level checkpoints so we start fresh
-        openLevel(index); // open the level
+        openLevel(index); // open the level (also clears any paused game state)
     }
 
     private void openLevel(int index) {
@@ -279,7 +278,6 @@ public class Main extends Game {
             // we use these if else statements to determine which part fo the game we are in to select proper music
             if (pending instanceof GameScreen) audio.playMusic(AudioManager.GAME_MUSIC); // pick the game music
             else if (pending instanceof PauseScreen) audio.playMusic(AudioManager.PAUSE_MUSIC); // pick pause screen music
-            else if (pending instanceof GameWinScreen) audio.playMusic(AudioManager.WIN_MUSIC); // pick win music
             else audio.playMusic(AudioManager.MENU_MUSIC); // pick menu music
             setScreen(pending); // calls hide() on the old screen and show() on the new one
             pending = null; // clear pending

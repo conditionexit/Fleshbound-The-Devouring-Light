@@ -34,7 +34,7 @@ public final class DisplaySettings {
     };
 
     private static final String PREFS = "display";
-    private static final int DEFAULT_MODE = 3;   // 1920 x 1080
+    private static final int DEFAULT_MODE = 1;   // 1280 x 720
 
     private static int modeIndex = DEFAULT_MODE; // which entry of MODES we use
     private static boolean fullscreen = false;

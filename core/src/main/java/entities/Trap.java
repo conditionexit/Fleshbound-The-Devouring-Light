@@ -97,11 +97,4 @@ public final class Trap extends GameObject {
         state = newState;
         stateTime = 0;
     }
-
-    /** Puts the trap back to hidden and ready, used when the level restarts. */
-    public void reset() {
-        changeState(State.HIDDEN);
-        waitLeft = 0;
-        hitThisCycle = false;
-    }
 }
