@@ -164,8 +164,8 @@ public class Main extends Game {
 
     /** Called by LEVEL SELECT. Only picking level 1 gives a fresh ranked run. */
     public void startFromLevelSelect(int index) {
-        if (index == 0) runTimer.restart();   // same as START GAME
-        else runTimer.invalidate();           // jumped into the middle: not ranked
+        runTimer.restart();                    // clock back to 0 on every pick
+        if (index != 0) runTimer.invalidate(); // level 2 or 3 = practice, not ranked
         persistRun();
         startLevel(index);
     }
