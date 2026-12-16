@@ -4,6 +4,7 @@ import com.badlogic.gdx.graphics.g2d.Animation;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.math.Vector2;
+import java.util.*;
 
 /**
  * A Chirurgeon enemy that patrols around its spawn point, chases the player
@@ -22,8 +23,11 @@ public class Enemy {
     static final float PATROL_SPEED = 35f;          // slower walking speed while pacing back and forth
     static final float PATROL_RANGE = 80f;          // max distance (left or right) from homeX while patrolling
 
-    // Current horizontal patrol direction: +1 moves right, -1 moves left.
-    private int patrolDir = 1;
+    // Patrol directions in order: right, left, up, down.
+    private static final int[][] DIRS = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+    private int patrolDir = 0;
+    private boolean goingBack, atHome = true;
+    private Vector2 goal; // next BFS step, null if we don't have one
 
     // Collision hitbox: slightly narrower and shorter than the drawn sprite so
     // the enemy can fit comfortably through corridors without snagging on edges.
@@ -104,22 +108,14 @@ public class Enemy {
         float oldY = y;
 
         float playerDistance = distanceTo(playerX, playerY);
-        if (playerDistance >= CHASE_RANGE) {
-            // Patrol moves strictly left and right along y = homeY, staying within
-            // PATROL_RANGE pixels of homeX. If chasing the player pulled the enemy
-            // off that horizontal line (different Y) or outside the patrol zone (X
-            // too far from homeX), walk back to (homeX, homeY) before patrolling again.
-            // The 2px and +5px buffers prevent tiny floating-point overshoot from
-            // falsely triggering a walk-home in the middle of a normal patrol.
-            boolean offPatrolLine = Math.abs(y - homeY) > 2f || Math.abs(x - homeX) > PATROL_RANGE + 5f;
-            if (offPatrolLine) {
-                moveToward(homeX, homeY, distanceTo(homeX, homeY), dt);
-            } else {
-                patrol(dt);
-            }
-        } else if (playerDistance > STOP_DIST) {
-            // Player is inside CHASE_RANGE and not already right on top of us: chase them.
-            moveToward(playerX, playerY, playerDistance, dt);
+        if (playerDistance < CHASE_RANGE) {
+            atHome = goingBack = false;
+            if (playerDistance > STOP_DIST) navigate(playerX, playerY, dt);
+        } else if (!atHome) {
+            navigate(homeX, homeY, dt);
+            atHome = distanceTo(homeX, homeY) < 2f;
+        } else {
+            patrol(dt);
         }
 
         // Pick the facing direction and advance the walk animation using how far we
@@ -162,6 +158,40 @@ public class Enemy {
         stateTime += dt;
     }
 
+    private void navigate(float tx, float ty, float dt) {
+        if (clearLine(tx, ty)) goal = new Vector2(tx, ty);
+        else if (goal == null || distanceTo(goal.x, goal.y) < 1f) goal = bfs(tx, ty);
+        float distance = distanceTo(goal.x, goal.y);
+        if (distance > 0) moveToward(goal.x, goal.y, distance, dt);
+    }
+
+    private boolean clearLine(float tx, float ty) {
+        for (float t = 0; t <= 1; t += 0.02f)
+            if (!free(x + (tx - x) * t, y + (ty - y) * t)) return false;
+        return true;
+    }
+
+    // BFS: returns the first step of the shortest path to the target.
+    private Vector2 bfs(float tx, float ty) {
+        Map<Vector2, Vector2> firstStep = new HashMap<>();
+        Queue<Vector2> queue = new ArrayDeque<>();
+        Vector2 start = new Vector2(x, y), best = start;
+        firstStep.put(start, start);
+        queue.add(start);
+        while (!queue.isEmpty() && firstStep.size() < 6000) {
+            Vector2 cell = queue.poll();
+            if (cell.dst(tx, ty) < best.dst(tx, ty)) best = cell;
+            if (cell.dst(tx, ty) < 8) break;
+            for (int[] d : DIRS) {
+                Vector2 next = new Vector2(cell.x + d[0] * 8, cell.y + d[1] * 8);
+                if (firstStep.containsKey(next) || !free(next.x, next.y)) continue;
+                firstStep.put(next, cell == start ? next : firstStep.get(cell));
+                queue.add(next);
+            }
+        }
+        return firstStep.get(best);
+    }
+
     /**
      * Moves the enemy toward {@code (targetX, targetY)} at {@link #SPEED} while
      * sliding along walls, clamping the step so it never overshoots the target.
@@ -186,31 +216,24 @@ public class Enemy {
     }
 
     /**
-     * Paces horizontally left and right around {@code homeX} at {@link #PATROL_SPEED},
-     * reversing direction whenever the enemy bumps into a wall or reaches the edge
-     * of its {@link #PATROL_RANGE}.
+     * Paces right, left, up and down around {@code (homeX, homeY)} at {@link #PATROL_SPEED},
+     * turning back when the enemy bumps into a wall or reaches the edge of its {@link #PATROL_RANGE}.
      *
      * @param dt elapsed time since the last frame, in seconds
      */
     private void patrol(float dt) {
-        // Remember x before moving so we can tell whether a wall blocked this step.
-        float beforeX = x;
-
-        // Move purely horizontally (dy = 0) in patrolDir (+1 right, -1 left) with wall collision.
-        Vector2 next = Movement.moveWithSlide(x, y, patrolDir * PATROL_SPEED * dt, 0, (px, py) -> free(px, py));
+        int sign = goingBack ? -1 : 1;
+        float step = PATROL_SPEED * dt, beforeX = x, beforeY = y;
+        Vector2 next = Movement.moveWithSlide(x, y, DIRS[patrolDir][0] * sign * step, DIRS[patrolDir][1] * sign * step, (px, py) -> free(px, py));
         x = next.x;
         y = next.y;
 
-        // If x barely changed, a wall stopped us from moving further in this direction.
-        boolean hitWall = Math.abs(x - beforeX) < 0.1f;
-
-        // Only count as "at the edge" when heading outward past homeX +/- PATROL_RANGE.
-        // Checking patrolDir here avoids flipping back and forth if x slightly overshoots.
-        boolean atEdge = (patrolDir > 0 && x >= homeX + PATROL_RANGE)
-            || (patrolDir < 0 && x <= homeX - PATROL_RANGE);
-
-        if (hitWall || atEdge) {
-            patrolDir = -patrolDir; // flip +1 to -1 (right -> left) or -1 to +1 (left -> right)
+        boolean hitWall = Math.abs(x - beforeX) + Math.abs(y - beforeY) < 0.1f;
+        float out = (x - homeX) * DIRS[patrolDir][0] + (y - homeY) * DIRS[patrolDir][1];
+        if (!goingBack && (hitWall || out >= PATROL_RANGE)) goingBack = true;
+        else if (goingBack && (hitWall || out <= 0)) {
+            goingBack = false;
+            patrolDir = (patrolDir + 1) % 4;
         }
     }
 

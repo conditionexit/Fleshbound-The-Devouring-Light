@@ -1,27 +1,34 @@
 package entities;
 
 import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.files.FileHandle;
 import com.badlogic.gdx.graphics.OrthographicCamera;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.Animation;
 import com.badlogic.gdx.graphics.g2d.Sprite;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
-import com.badlogic.gdx.maps.MapObject;
-import com.badlogic.gdx.maps.objects.RectangleMapObject;
 import com.badlogic.gdx.maps.tiled.TiledMap;
+import com.badlogic.gdx.maps.tiled.TiledMapTile;
 import com.badlogic.gdx.maps.tiled.TiledMapTileLayer;
 import com.badlogic.gdx.maps.tiled.TiledMapTileSet;
-import com.badlogic.gdx.maps.tiled.TmxMapLoader;
 import com.badlogic.gdx.maps.tiled.renderers.OrthogonalTiledMapRenderer;
 import com.badlogic.gdx.maps.tiled.tiles.AnimatedTiledMapTile;
 import com.badlogic.gdx.maps.tiled.tiles.StaticTiledMapTile;
 import com.badlogic.gdx.math.Rectangle;
 import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.utils.Array;
+import com.badlogic.gdx.utils.IntArray;
+import com.badlogic.gdx.utils.IntMap;
+import com.badlogic.gdx.utils.XmlReader;
+
+import java.io.IOException;
+import java.io.Reader;
+import java.util.ArrayDeque;
+import java.util.Properties;
 
 /**
- * One level, loaded from a Tiled (.tmx) file.
+ * One level, loaded from a .properties file (converted from a Tiled .tmx map).
  *
  * <p>The map has four layers: "ground", "walls", "decor" and "objects".
  * The objects layer tells us where the player, enemies, key, potion, traps
@@ -50,19 +57,37 @@ public class Maze {
     public Rectangle exitArea;           // null if the map has no exit
 
     /**
-     * Loads the map and reads the spawn points from its objects layer.
+     * Loads the map from a .properties file made by {@link TmxToProperties}.
      * If loading fails, the error is printed and {@link #isLoaded()} returns false.
      *
-     * @param tmxFile name of the map file in the assets folder, for example "level1.tmx"
+     * @param levelFile name of the level in the assets folder. "level1.tmx" and
+     *                  "level1.properties" both load level1.properties.
      */
-    public Maze(String tmxFile) {
-        // "Nearest" keeps the pixel art sharp instead of blurry.
-        TmxMapLoader.Parameters p = new TmxMapLoader.Parameters();
-        p.textureMinFilter = Texture.TextureFilter.Nearest;
-        p.textureMagFilter = Texture.TextureFilter.Nearest;
+    public Maze(String levelFile) {
+        String file = levelFile.replaceAll("\\.tmx$", ".properties");
+        map = new TiledMap();
+        Array<Texture> textures = new Array<>();
+        map.setOwnedResources(textures);
 
         try {
-            map = new TmxMapLoader().load(tmxFile, p);
+            Properties p = new Properties();
+            try (Reader reader = Gdx.files.internal(file).reader("UTF-8")) {
+                p.load(reader);
+            }
+
+            int width = intOf(p, "map.width");
+            int height = intOf(p, "map.height");
+            int tileW = intOf(p, "map.tilewidth");
+            int tileH = intOf(p, "map.tileheight");
+
+            for (int i = 0; i < intOf(p, "tileset.count"); i++) {
+                String k = "tileset." + i + ".";
+                loadTileset(p.getProperty(k + "source"), intOf(p, k + "firstgid"), textures);
+            }
+
+            for (String layerName : p.getProperty("layer.names").split(",")) {
+                map.getLayers().add(loadLayer(p, layerName, width, height, tileW, tileH));
+            }
 
             renderer = new OrthogonalTiledMapRenderer(map);
             walls = (TiledMapTileLayer) map.getLayers().get("walls");
@@ -73,46 +98,188 @@ public class Maze {
                 throw new IllegalArgumentException("Missing ground, walls or decor layer");
             }
 
-            for (MapObject o : map.getLayers().get("objects").getObjects()) {
-                float ox = o.getProperties().get("x", Float.class);
-                float oy = o.getProperties().get("y", Float.class);
-                String type = o.getProperties().get("type", String.class);
-                String name = o.getName();
+            loadObjects(p, height * tileH);
+            loaded = true;
+        } catch (IOException | RuntimeException e) {
+            // Missing or broken level file: print the error, GameScreen will show a black screen.
+            loaded = false;
+            Gdx.app.error("Maze", "Could not load map: " + file, e);
+        }
+    }
 
-                if ("player_spawn".equals(name)) {
-                    playerSpawn.set(ox, oy);
-                }
-                if ("enemy".equals(type)) {
-                    enemySpawns.add(new Vector2(ox, oy));
-                }
-                if ("key".equals(type)) {
-                    keySpawn = new Vector2(ox, oy);
-                }
-                if ("potion".equals(type)) {
-                    potionSpawn = new Vector2(ox, oy);
-                }
-                if ("speedboost".equals(type)) {
-                    speedBoostSpawn = new Vector2(ox, oy);
-                }
-                // Traps and the exit are rectangles drawn in Tiled.
-                if ("trap".equals(type)) {
-                    Rectangle r = ((RectangleMapObject) o).getRectangle();
-                    traps.add(new Trap(r.x, r.y, r.width, r.height));
-                }
-                if ("saw".equals(type)){
-                    Rectangle r = ((RectangleMapObject) o).getRectangle();
-                    saws.add(new Saw(r.x,r.y,32));
-                }
-                if ("exit".equals(name)) {
-                    exitArea = new Rectangle(((RectangleMapObject) o).getRectangle());
+    private static int intOf(Properties p, String key) {
+        String value = p.getProperty(key);
+        if (value == null) throw new IllegalArgumentException("Missing key: " + key);
+        return Integer.parseInt(value.trim());
+    }
+
+    private static float floatOf(Properties p, String key) {
+        return Float.parseFloat(p.getProperty(key, "0"));
+    }
+
+    /** Finds an image path written relative to its .tsx file, including "../" parts. */
+    private static FileHandle imageFile(FileHandle tsx, String relative) {
+        String full = tsx.parent().path();
+        full = full.isEmpty() ? relative : full + "/" + relative;
+        ArrayDeque<String> parts = new ArrayDeque<>();
+        for (String part : full.replace('\\', '/').split("/")) {
+            if (part.isEmpty() || part.equals(".")) continue;
+            if (part.equals("..") && !parts.isEmpty() && !parts.peekLast().equals("..")) parts.removeLast();
+            else parts.addLast(part);
+        }
+        return Gdx.files.internal(String.join("/", parts));
+    }
+
+    private static Texture loadTexture(FileHandle file, Array<Texture> textures) {
+        Texture texture = new Texture(file);
+        texture.setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest);
+        textures.add(texture);
+        return texture;
+    }
+
+    /** Reads one .tsx tileset: its pictures, its tiles and its animations. */
+    private void loadTileset(String source, int firstGid, Array<Texture> textures) {
+        FileHandle file = Gdx.files.internal(source);
+        XmlReader.Element root = new XmlReader().parse(file);
+
+        TiledMapTileSet set = new TiledMapTileSet();
+        set.setName(root.getAttribute("name", ""));
+        set.getProperties().put("firstgid", firstGid);
+
+        float offsetX = 0, offsetY = 0;
+        XmlReader.Element offset = root.getChildByName("tileoffset");
+        if (offset != null) {
+            offsetX = offset.getIntAttribute("x", 0);
+            offsetY = -offset.getIntAttribute("y", 0);
+        }
+
+        XmlReader.Element sheet = root.getChildByName("image");
+        if (sheet != null) {
+            // One big picture cut into a grid of tiles.
+            Texture texture = loadTexture(imageFile(file, sheet.getAttribute("source")), textures);
+            int tw = root.getIntAttribute("tilewidth", 0);
+            int th = root.getIntAttribute("tileheight", 0);
+            int margin = root.getIntAttribute("margin", 0);
+            int spacing = root.getIntAttribute("spacing", 0);
+
+            int id = firstGid;
+            for (int y = margin; y + th <= texture.getHeight(); y += th + spacing) {
+                for (int x = margin; x + tw <= texture.getWidth(); x += tw + spacing) {
+                    addTile(set, id++, new TextureRegion(texture, x, y, tw, th), offsetX, offsetY);
                 }
             }
+        }
 
-            loaded = true;
-        } catch (RuntimeException e) {
-            // Missing or broken map file: print the error, GameScreen will show a black screen.
-            loaded = false;
-            Gdx.app.error("Maze", "Could not load map: " + tmxFile, e);
+        // Tilesets where every tile is its own picture.
+        for (XmlReader.Element t : root.getChildrenByName("tile")) {
+            XmlReader.Element image = t.getChildByName("image");
+            if (image == null) continue;
+            Texture texture = loadTexture(imageFile(file, image.getAttribute("source")), textures);
+            TextureRegion region = new TextureRegion(texture,
+                t.getIntAttribute("x", 0), t.getIntAttribute("y", 0),
+                t.getIntAttribute("width", texture.getWidth()),
+                t.getIntAttribute("height", texture.getHeight()));
+            addTile(set, firstGid + t.getIntAttribute("id"), region, offsetX, offsetY);
+        }
+
+        // Animations are built last, because their frames are the tiles made above.
+        IntMap<AnimatedTiledMapTile> animated = new IntMap<>();
+        for (XmlReader.Element t : root.getChildrenByName("tile")) {
+            XmlReader.Element animation = t.getChildByName("animation");
+            if (animation == null) continue;
+
+            Array<StaticTiledMapTile> frames = new Array<>();
+            IntArray intervals = new IntArray();
+            for (XmlReader.Element f : animation.getChildrenByName("frame")) {
+                frames.add((StaticTiledMapTile) set.getTile(firstGid + f.getIntAttribute("tileid")));
+                intervals.add(f.getIntAttribute("duration"));
+            }
+            AnimatedTiledMapTile tile = new AnimatedTiledMapTile(intervals, frames);
+            tile.setId(firstGid + t.getIntAttribute("id"));
+            animated.put(tile.getId(), tile);
+        }
+        for (IntMap.Entry<AnimatedTiledMapTile> e : animated) {
+            set.putTile(e.key, e.value);
+        }
+
+        map.getTileSets().addTileSet(set);
+    }
+
+    private static void addTile(TiledMapTileSet set, int id, TextureRegion region, float offsetX, float offsetY) {
+        StaticTiledMapTile tile = new StaticTiledMapTile(region);
+        tile.setId(id);
+        tile.setOffsetX(offsetX);
+        tile.setOffsetY(offsetY);
+        set.putTile(id, tile);
+    }
+
+    private TiledMapTileLayer loadLayer(Properties p, String name, int width, int height, int tileW, int tileH) {
+        TiledMapTileLayer layer = new TiledMapTileLayer(width, height, tileW, tileH);
+        layer.setName(name);
+
+        String[] gids = p.getProperty("layer." + name + ".data").split(",");
+        String flipData = p.getProperty("layer." + name + ".flips");
+        String[] flips = flipData == null ? null : flipData.split(",");
+
+        for (int i = 0; i < gids.length; i++) {
+            int gid = Integer.parseInt(gids[i]);
+            if (gid == 0) continue;
+
+            TiledMapTile tile = map.getTileSets().getTile(gid);
+            if (tile == null) throw new IllegalArgumentException("No tile with gid " + gid + " in layer " + name);
+
+            TiledMapTileLayer.Cell cell = new TiledMapTileLayer.Cell();
+            cell.setTile(tile);
+            applyFlip(cell, flips == null ? 0 : Integer.parseInt(flips[i]));
+            // Tiled counts rows from the top, libGDX counts them from the bottom.
+            layer.setCell(i % width, height - 1 - i / width, cell);
+        }
+        return layer;
+    }
+
+    private static void applyFlip(TiledMapTileLayer.Cell cell, int flip) {
+        boolean h = (flip & 1) != 0, v = (flip & 2) != 0, d = (flip & 4) != 0;
+        if (!d) {
+            cell.setFlipHorizontally(h);
+            cell.setFlipVertically(v);
+        } else if (h && v) {
+            cell.setFlipHorizontally(true);
+            cell.setRotation(TiledMapTileLayer.Cell.ROTATE_270);
+        } else if (h) {
+            cell.setRotation(TiledMapTileLayer.Cell.ROTATE_270);
+        } else if (v) {
+            cell.setRotation(TiledMapTileLayer.Cell.ROTATE_90);
+        } else {
+            cell.setFlipVertically(true);
+            cell.setRotation(TiledMapTileLayer.Cell.ROTATE_270);
+        }
+    }
+
+    /** Reads the player, enemies, items, traps, saws and exit. */
+    private void loadObjects(Properties p, float mapPixelHeight) {
+        for (int i = 0; i < intOf(p, "object.count"); i++) {
+            String k = "object." + i + ".";
+            String name = p.getProperty(k + "name", "");
+            String type = p.getProperty(k + "type", "");
+
+            float w = floatOf(p, k + "width");
+            float h = floatOf(p, k + "height");
+            float x = floatOf(p, k + "x");
+            float y = mapPixelHeight - floatOf(p, k + "y");
+            boolean tileObject = p.containsKey(k + "gid");
+            // In Tiled a rectangle's y is its top edge, but a tile object's y is its bottom edge.
+            Rectangle r = new Rectangle(x, tileObject ? y : y - h, w, h);
+            float ox = r.x;
+            float oy = tileObject ? y : r.y;
+
+            if ("player_spawn".equals(name)) playerSpawn.set(ox, oy);
+            if ("enemy".equals(type)) enemySpawns.add(new Vector2(ox, oy));
+            if ("key".equals(type)) keySpawn = new Vector2(ox, oy);
+            if ("potion".equals(type)) potionSpawn = new Vector2(ox, oy);
+            if ("speedboost".equals(type)) speedBoostSpawn = new Vector2(ox, oy);
+            if ("trap".equals(type)) traps.add(new Trap(r.x, r.y, r.width, r.height));
+            if ("saw".equals(type)) saws.add(new Saw(r.x, r.y, 32));
+            if ("exit".equals(name)) exitArea = new Rectangle(r);
         }
     }
 
