@@ -27,9 +27,9 @@ public class Enemy {
     // Collision hitbox: slightly narrower and shorter than the drawn sprite so
     // the enemy can fit comfortably through corridors without snagging on edges.
     private static final float HITBOX_OFFSET_X = 6f;
-    private static final float HITBOX_OFFSET_Y = 6f;
+    private static final float HITBOX_OFFSET_Y = 2f;
     private static final float HITBOX_WIDTH = 20f;
-    private static final float HITBOX_HEIGHT = 46f;
+    private static final float HITBOX_HEIGHT = 18f;
 
     /** World x-coordinate of the bottom-left corner of the enemy sprite. */
     public float x;
@@ -151,15 +151,22 @@ public class Enemy {
     }
 
     private void navigate(float tx, float ty, float dt) {
-        if (clearLine(tx, ty)) goal = new Vector2(tx, ty);
-        else if (goal == null || distanceTo(goal.x, goal.y) < 1f) goal = bfs(tx, ty);
-        float distance = distanceTo(goal.x, goal.y);
-        if (distance > 0) moveToward(goal.x, goal.y, distance, dt);
+        if (clearLine(tx, ty)) {
+            goal = new Vector2(tx, ty);
+        } else if (goal == null || distanceTo(goal.x, goal.y) < 4f) {
+            goal = bfs(tx, ty);
+        }
+        if (goal != null) {
+            float distance = distanceTo(goal.x, goal.y);
+            if (distance > 0) moveToward(goal.x, goal.y, distance, dt);
+        }
     }
 
     private boolean clearLine(float tx, float ty) {
-        for (float t = 0; t <= 1; t += 0.02f)
+        // Stop at 0.9f so a target standing flush against a wall doesn't fail the final check
+        for (float t = 0.05f; t <= 0.9f; t += 0.05f) {
             if (!free(x + (tx - x) * t, y + (ty - y) * t)) return false;
+        }
         return true;
     }
 
@@ -173,7 +180,7 @@ public class Enemy {
         while (!queue.isEmpty() && firstStep.size() < 6000) {
             Vector2 cell = queue.poll();
             if (cell.dst(tx, ty) < best.dst(tx, ty)) best = cell;
-            if (cell.dst(tx, ty) < 8) break;
+            if (cell.dst(tx, ty) < 16f) break;
             for (int[] d : DIRS) {
                 Vector2 next = new Vector2(cell.x + d[0] * 8, cell.y + d[1] * 8);
                 if (firstStep.containsKey(next) || !free(next.x, next.y)) continue;
