@@ -169,6 +169,7 @@ public class GameScreen extends ScreenAdapter {
             updateGame(delta);
         }
 
+        viewport.apply();
         updateCamera();
         maze.renderGround(camera);
         renderWorld();
@@ -189,7 +190,7 @@ public class GameScreen extends ScreenAdapter {
         batch.setProjectionMatrix(camera.combined);
         batch.begin();
         trapRenderer.draw(batch, maze.traps);
-        for (Saw s : maze.saws) batch.draw(sawTexture, s.x, s.y, s.size, s.size);
+        for (Saw s : maze.saws) batch.draw(sawTexture, s.getX(), s.getY(), s.getWidth(), s.getHeight());
 
         int feetRow = player.feetRow();
         for (int row = maze.rows() - 1; row >= 0; row--) {
@@ -243,7 +244,7 @@ public class GameScreen extends ScreenAdapter {
         updateEnemies(dt);
         updateTraps(dt);
         for (Saw s : maze.saws) {
-            if (s.touches(player.x + Player.HITBOX_OFFSET_X, player.y + Player.HITBOX_OFFSET_Y,
+            if (s.overlaps(player.x + Player.HITBOX_OFFSET_X, player.y + Player.HITBOX_OFFSET_Y,
                 Player.HITBOX_WIDTH, Player.HITBOX_HEIGHT)) player.takeDamage();
         }
         collectItems();
@@ -260,7 +261,7 @@ public class GameScreen extends ScreenAdapter {
 
     private void updateEnemies(float dt) {
         for (Enemy enemy : enemies) {
-            enemy.update(dt, player.x, player.y);
+            enemy.update(dt, player.x, player.y, player.isSpeedBoosted());
             if (enemy.distanceTo(player.x, player.y) < 24f) {
                 int livesBefore = player.getLives();
                 player.takeDamage();

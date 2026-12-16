@@ -89,6 +89,7 @@ public class Player extends GameObject{
         boolean sprinting = Gdx.input.isKeyPressed(Input.Keys.SHIFT_LEFT)
             || Gdx.input.isKeyPressed(Input.Keys.SHIFT_RIGHT);
         float multiplier = sprinting ? SPRINT_MULTIPLIER : 1f;
+        if (isSpeedBoosted()) multiplier *= BOOST_MULTIPLIER;
 
         // Direction we want to go, for example (1, 1) means up-right.
         float dx = 0;

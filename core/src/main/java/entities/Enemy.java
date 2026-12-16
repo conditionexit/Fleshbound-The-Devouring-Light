@@ -6,11 +6,13 @@ import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.math.Vector2;
 
 /**
- * A Chirurgeon enemy that patrols around its spawn point, chases the player
- * when they come within {@link #CHASE_RANGE}, and walks back to its patrol
- * line once the player escapes.
+ * A Chirurgeon enemy driven by a four-state AI machine ({@link AiState}):
+ * {@code PATROL}, {@code ATTACK}, {@code EVADE}, and {@code RETREAT}.
  */
 public class Enemy extends GameObject{
+    /** AI states for enemy behaviour. */
+    public enum AiState { PATROL, ATTACK, EVADE, RETREAT }
+
     /** Width of the enemy sprite on screen, in pixels. */
     public static final float W = 32f;
     /** Height of the enemy sprite on screen, in pixels. */
@@ -24,6 +26,7 @@ public class Enemy extends GameObject{
 
     // Current horizontal patrol direction: +1 moves right, -1 moves left.
     private int patrolDir = 1;
+    private AiState state = AiState.PATROL;
 
     // Collision hitbox: slightly narrower and shorter than the drawn sprite so
     // the enemy can fit comfortably through corridors without snagging on edges.
@@ -85,36 +88,53 @@ public class Enemy extends GameObject{
         return maze.isAreaFree(px + HITBOX_OFFSET_X, py + HITBOX_OFFSET_Y, HITBOX_WIDTH, HITBOX_HEIGHT);
     }
 
+    /** Returns the enemy's current {@link AiState}. */
+    public AiState getState() {
+        return state;
+    }
+
     /**
-     * Updates the enemy for one frame: chases the player if they are within
-     * {@link #CHASE_RANGE}, otherwise walks back to its patrol line and paces
-     * left and right around {@code (homeX, homeY)}.
-     *
-     * @param dt      elapsed time since the last frame, in seconds
-     * @param playerX current player x-coordinate
-     * @param playerY current player y-coordinate
+     * Pure state-transition rule for the enemy AI:
+     * inside {@link #CHASE_RANGE}, {@code EVADE} if the player is speed-boosted, otherwise {@code ATTACK};
+     * outside {@link #CHASE_RANGE}, {@code RETREAT} if off the patrol line, otherwise {@code PATROL}.
      */
-    public void update(float dt, float playerX, float playerY) {
+    static AiState nextState(float playerDistance, boolean playerBoosted, boolean offPatrolLine) {
+        if (playerDistance < CHASE_RANGE) {
+            return playerBoosted ? AiState.EVADE : AiState.ATTACK;
+        }
+        return offPatrolLine ? AiState.RETREAT : AiState.PATROL;
+    }
+
+    /**
+     * Updates the enemy for one frame using its four-state AI machine.
+     *
+     * @param dt            elapsed time since the last frame, in seconds
+     * @param playerX       current player x-coordinate
+     * @param playerY       current player y-coordinate
+     * @param playerBoosted true while the player has an active speed boost
+     */
+    public void update(float dt, float playerX, float playerY, boolean playerBoosted) {
         float oldX = x;
         float oldY = y;
 
         float playerDistance = distanceTo(playerX, playerY);
-        if (playerDistance >= CHASE_RANGE) {
-            // Patrol moves strictly left and right along y = homeY, staying within
-            // PATROL_RANGE pixels of homeX. If chasing the player pulled the enemy
-            // off that horizontal line (different Y) or outside the patrol zone (X
-            // too far from homeX), walk back to (homeX, homeY) before patrolling again.
-            // The 2px and +5px buffers prevent tiny floating-point overshoot from
-            // falsely triggering a walk-home in the middle of a normal patrol.
-            boolean offPatrolLine = Math.abs(y - homeY) > 2f || Math.abs(x - homeX) > PATROL_RANGE + 5f;
-            if (offPatrolLine) {
-                moveToward(homeX, homeY, distanceTo(homeX, homeY), dt);
-            } else {
+        // The 2px and +5px buffers avoid floating-point overshoot triggering RETREAT during normal patrol.
+        boolean offPatrolLine = Math.abs(y - homeY) > 2f || Math.abs(x - homeX) > PATROL_RANGE + 5f;
+        state = nextState(playerDistance, playerBoosted, offPatrolLine);
+
+        switch (state) {
+            case PATROL:
                 patrol(dt);
-            }
-        } else if (playerDistance > STOP_DIST) {
-            // Player is inside CHASE_RANGE and not already right on top of us: chase them.
-            moveToward(playerX, playerY, playerDistance, dt);
+                break;
+            case ATTACK:
+                if (playerDistance > STOP_DIST) moveToward(playerX, playerY, playerDistance, dt);
+                break;
+            case EVADE:
+                moveAway(playerX, playerY, playerDistance, dt);
+                break;
+            case RETREAT:
+                moveToward(homeX, homeY, distanceTo(homeX, homeY), dt);
+                break;
         }
 
         // Pick the facing direction and advance the walk animation using how far we
@@ -175,6 +195,16 @@ public class Enemy extends GameObject{
         float dx = (targetX - x) / distance * travel;
         float dy = (targetY - y) / distance * travel;
 
+        Vector2 next = Movement.moveWithSlide(x, y, dx, dy, (px, py) -> free(px, py));
+        x = next.x;
+        y = next.y;
+    }
+
+    /** Moves the enemy directly away from {@code (targetX, targetY)} at {@link #SPEED}. */
+    private void moveAway(float targetX, float targetY, float distance, float dt) {
+        float travel = SPEED * dt;
+        float dx = distance > 0f ? (x - targetX) / distance * travel : travel;
+        float dy = distance > 0f ? (y - targetY) / distance * travel : 0f;
         Vector2 next = Movement.moveWithSlide(x, y, dx, dy, (px, py) -> free(px, py));
         x = next.x;
         y = next.y;
