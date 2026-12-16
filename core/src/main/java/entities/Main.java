@@ -1,169 +1,189 @@
 package entities;
 
-import com.badlogic.gdx.ApplicationAdapter;
-import com.badlogic.gdx.Gdx;
-import com.badlogic.gdx.graphics.GL20;
-import com.badlogic.gdx.graphics.OrthographicCamera;
-import com.badlogic.gdx.graphics.Texture;
-import com.badlogic.gdx.graphics.g2d.SpriteBatch;
-import com.badlogic.gdx.math.MathUtils;
-import com.badlogic.gdx.math.Vector2;
-import com.badlogic.gdx.utils.Array;
-import com.badlogic.gdx.utils.viewport.FitViewport;
-import com.badlogic.gdx.utils.viewport.Viewport;
+import com.badlogic.gdx.Game;
+import com.badlogic.gdx.Screen;
+import display.DisplaySettings;
+import entities.menu.*;
 
 /**
- * libGDX application adapter that coordinates the maze-escape game loop.
+ * The start of the game. It switches between all screens: main menu, level
+ * select, settings, pause, game over, victory, and the game itself ({@link GameScreen}).
  *
- * <p>The adapter creates the map, player, enemies, HUD, rendering resources,
- * and camera. Every {@link #render()} call advances gameplay using libGDX
- * delta time, resolves enemy contact through {@link Player#takeDamage()},
- * resets a player who has exhausted all lives, tracks the player with a
- * clamped camera, and draws the scene in depth-aware row order. Ground is
- * rendered first; enemy and player sprites are interleaved with wall and
- * decor rows so foreground map tiles can cover actors.</p>
- *
- * <p>The shared enemy texture is owned and disposed here. {@link Maze},
- * {@link Player}, and {@link Hud} own their respective resources and are
- * released from {@link #dispose()}.</p>
- *
- * @author Fuad Jafarli
- * @implNote Originally developed by Fuad Jafarli; subsequently modified by
- *           Mahammad and Islam.
- * @see Maze
- * @see Player
- * @see Enemy
+ * <p>The music (AudioManager) and save file (SaveData) are made once here and
+ * shared by all screens, so the music keeps playing when the screen changes.</p>
  */
-public class Main extends ApplicationAdapter {
-    OrthographicCamera camera = new OrthographicCamera();
-    Viewport viewport = new FitViewport(640, 500, camera);
-    SpriteBatch batch;
+public class Main extends Game {
+    private AudioManager audio;
+    private SaveData save;
+    private Screen pending; // the screen we switch to at the start of the next frame
+    private GameScreen pausedGame; // kept alive while paused so CONTINUE resumes it
 
-    Maze maze;
-    Player player;
-    Array<Enemy> enemies = new Array<>();
-    Texture enemyTex;
+    // Number of the level being played, or -1 when we are in a menu.
+    private int currentLevel = -1;
 
-    /**
-     * Initializes game-owned resources after libGDX creates the application.
-     *
-     * <p>The method loads the TMX level, creates a player at its spawn,
-     * creates one enemy for every enemy-spawn object, and creates the HUD.
-     * Enemy spawn points are converted from map points to sprite bottom-left
-     * coordinates by subtracting half the sprite size. Nearest filtering keeps
-     * the shared enemy texture appropriate for pixel-art rendering.</p>
-     */
     @Override
     public void create() {
-        batch = new SpriteBatch();
-
-        maze = new Maze("level1.tmx");
-        player = new Player(maze);
-
-        enemyTex = new Texture("enemy.png");
-        enemyTex.setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest);
-        for (Vector2 s : maze.enemySpawns) {
-            enemies.add(new Enemy(
-                s.x - Enemy.W / 2,
-                s.y - Enemy.H / 2,
-                enemyTex,
-                maze
-            ));
-        }
-
-        hud = new Hud(640, 500);
+        DisplaySettings.load();
+        audio = new AudioManager();
+        save = new SaveData();
+        showMenu();
     }
-    Hud  hud;
-    /**
-     * Updates the fit viewport when the application window changes size.
-     *
-     * <p>{@link FitViewport} maintains the 640 by 500 virtual-world aspect
-     * ratio, adding letterboxing when necessary instead of stretching the
-     * game view.</p>
-     *
-     * @param w new back-buffer width in pixels
-     * @param h new back-buffer height in pixels
-     */
-    @Override
-    public void resize(int w, int h) { viewport.update(w, h); }
+
+    public AudioManager audio() { return audio; }
+
+    public SaveData save() { return save; }
+
+    // ---------- going to other screens ----------
+
+    public void showMenu() {
+        currentLevel = -1;
+        queue(new MenuScreen(this));
+    }
+
+    public void showLevelSelect() {
+        currentLevel = -1;
+        queue(new LevelSelectScreen(this));
+    }
+
+    public void showSettings() {
+        queue(new SettingsScreen(this));
+    }
 
     /**
-     * Advances one frame of gameplay and renders the world and HUD.
-     *
-     * <p>All movement receives the frame delta time, making its speed largely
-     * independent of frame rate. Enemy contact is measured using the existing
-     * origin-to-origin distance threshold; {@link Player#takeDamage()} then
-     * enforces the player's invincibility cooldown. A dead player is reset
-     * immediately after interaction processing.</p>
-     *
-     * <p>Rendering clears the frame, renders ground, then iterates map rows
-     * from top to bottom. Enemies and the player are inserted at their rows
-     * before the walls/decor row is drawn. The HUD is drawn after the world so
-     * it remains screen-facing and unobscured.</p>
+     * Opens the game-over screen after the player dies.
+     * Keeps {@code currentLevel} unchanged so the {@code RETRY} button can restart it.
      */
+    public void showGameOver() {
+        queue(new GameOverScreen(this));
+    }
+
+    /** Opens the victory screen after the player finishes the final level. */
+    public void showGameWin() {
+        queue(new GameWinScreen(this));
+    }
+
+    /**
+     * Pauses the active {@link GameScreen} without disposing it and opens {@link PauseScreen}.
+     * Keeping the screen in {@code pausedGame} freezes all level state in memory.
+     */
+    public void pauseGame() {
+        if (getScreen() instanceof GameScreen) {
+            pausedGame = (GameScreen) getScreen();
+            queue(new PauseScreen(this));
+        }
+    }
+
+    /**
+     * Resumes the previously paused {@link GameScreen}, if one exists.
+     */
+    public void resumeGame() {
+        if (pausedGame == null) return;
+        // Clear pausedGame before queueing so render() knows this screen is active again
+        // and properly disposes the PauseScreen we are leaving.
+        GameScreen resume = pausedGame;
+        pausedGame = null;
+        queue(resume);
+    }
+
+    /** Disposes the stored paused {@link GameScreen} when starting a fresh level. */
+    private void discardPausedGame() {
+        if (pausedGame != null) {
+            pausedGame.dispose();
+            pausedGame = null;
+        }
+    }
+
+    /** "START GAME" button: starts from level 1. */
+    public void startNewGame() {
+        startLevel(0);
+    }
+
+    /**
+     * "CONTINUE" button: resumes the paused game if one is in progress,
+     * otherwise opens the last level the player played (restoring saved progress).
+     */
+    public void continueGame() {
+        if (pausedGame != null) {
+            resumeGame();
+            return;
+        }
+        openLevel(save.lastLevel());
+    }
+
+    /**
+     * Starts level number {@code index} from the beginning and saves it for "CONTINUE".
+     * Any previously paused run or saved mid-level progress is cleared before loading.
+     *
+     * @param index 0-based level index in {@link LevelRegistry}
+     */
+    public void startLevel(int index) {
+        if (!LevelRegistry.isValid(index)) return;
+        discardPausedGame();
+        save.clearProgress();
+        openLevel(index);
+    }
+
+    private void openLevel(int index) {
+        if (!LevelRegistry.isValid(index)) return;
+        discardPausedGame();
+        currentLevel = index;
+        save.recordStarted(index);
+        queue(new GameScreen(this, LevelRegistry.get(index).file, index));
+    }
+
+    /**
+     * Returns the 0-based index of the currently active level, or {@code -1} when in a menu.
+     *
+     * @return current level index, or {@code -1}
+     */
+    public int currentLevel() { return currentLevel; }
+
+    /**
+     * Advances to the next level in {@link LevelRegistry}, or opens
+     * {@link GameWinScreen} if the player just completed the final level.
+     */
+    public void nextLevel() {
+        // Level 1 (0) -> Level 2 (1) -> Level 3 (2) -> no Level 4 (3), so show GameWinScreen.
+        if (currentLevel >= 0 && LevelRegistry.isValid(currentLevel + 1)) startLevel(currentLevel + 1);
+        else showGameWin();
+    }
+
+    /**
+     * We do not switch screens right away. A button click happens inside the
+     * old screen's render(), and deleting that screen while it is still
+     * drawing would crash. So we remember the new screen and switch in render().
+     */
+    private void queue(Screen next) {
+        if (pending != null) pending.dispose(); // two requests in one frame: the last one wins
+        pending = next;
+    }
+
+    // ---------- libGDX methods ----------
+
     @Override
     public void render() {
-        float dt = Gdx.graphics.getDeltaTime();
-
-        // update
-        player.update(dt);
-        for (Enemy e : enemies) {
-            e.update(dt, player.x, player.y);
-            if (e.distanceTo(player.x, player.y) < 24f) player.takeDamage();
+        if (pending != null) {
+            Screen old = getScreen();
+            if (pending instanceof GameScreen) audio.playMusic(AudioManager.GAME_MUSIC);
+            else if (pending instanceof PauseScreen) audio.playMusic(AudioManager.PAUSE_MUSIC);
+            else audio.playMusic(AudioManager.MENU_MUSIC);
+            setScreen(pending); // calls hide() on the old screen and show() on the new one
+            pending = null;
+            // Do not dispose the old screen if we just tucked it into pausedGame to resume later.
+            if (old != null && old != pausedGame) old.dispose();
         }
-        if (player.isDead()) player.reset();
-        updateCamera();
-
-
-        // draw
-        Gdx.gl.glClearColor(0, 0, 0, 1);
-        Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);
-
-        maze.renderGround(camera);                                // floor
-
-        batch.setProjectionMatrix(camera.combined);
-        batch.begin();
-        int feetRow = player.feetRow();
-        for (int row = maze.rows() - 1; row >= 0; row--) {        // top to bottom
-            for (Enemy e : enemies) {
-                if (e.row(maze.tileHeight()) == row) e.draw(batch);
-            }
-            if (row == feetRow) player.draw(batch);               // player between rows
-            maze.drawRow(batch, row);
-        }
-        batch.end();
-        hud.draw(batch, player.getLives(), Player.MAX_LIVES);
+        super.render(); // draws the current screen
     }
 
-    /**
-     * Centres the camera on the player as far as map bounds permit.
-     *
-     * <p>Clamping the target centre to half a viewport width/height from each
-     * edge prevents empty space outside the maze from becoming visible while
-     * still allowing normal tracking in the map interior.</p>
-     */
-    private void updateCamera() {
-        camera.position.set(
-            MathUtils.clamp(player.x + Player.W / 2, camera.viewportWidth / 2, maze.pixelWidth() - camera.viewportWidth / 2),
-            MathUtils.clamp(player.y + Player.H / 2, camera.viewportHeight / 2, maze.pixelHeight() - camera.viewportHeight / 2), 0);
-        camera.update();
-    }
-
-    /**
-     * Releases all resources owned by the application and its game objects.
-     *
-     * <p>The enemy texture is disposed once here because every
-     * {@link Enemy} shares it; enemies themselves do not own disposable
-     * resources.</p>
-     */
     @Override
     public void dispose() {
-        maze.dispose();
-        player.dispose();
-        batch.dispose();
-        enemyTex.dispose();
-        hud.dispose();
+        Screen current = getScreen();
+        super.dispose();
+        Shadow.dispose();
+        if (current != null) current.dispose();
+        // Avoid double-disposing if pausedGame happens to also be the current screen.
+        if (pausedGame != null && pausedGame != current) pausedGame.dispose();
+        if (pending != null) pending.dispose();
+        if (audio != null) audio.dispose();
     }
-
-
 }

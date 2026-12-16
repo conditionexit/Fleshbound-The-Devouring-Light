@@ -1,72 +1,82 @@
 package entities;
 
-import com.badlogic.gdx.graphics.Texture;
+import com.badlogic.gdx.graphics.g2d.Animation;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.graphics.g2d.TextureRegion;
+import com.badlogic.gdx.math.Vector2;
+import java.util.*;
 
 /**
- * A maze-bound hostile character that pursues the player within a limited
- * detection radius and otherwise returns to its original spawn location.
- *
- * <p>Each enemy shares a texture supplied and owned by {@link Main}; it must
- * therefore not dispose that texture. Movement uses Euclidean distance to
- * produce a direction vector of unit length, then limits one frame's travel
- * to the remaining distance to avoid overshooting its target. Like
- * {@link Player}, it uses a smaller collision hitbox, short movement
- * substeps, and independent axis checks so collision remains reliable and
- * permits sliding along walls.</p>
- *
- * @see Player
- * @see Maze
+ * A Chirurgeon enemy that patrols around its spawn point, chases the player
+ * when they come within {@link #CHASE_RANGE}, and walks back to its patrol
+ * line once the player escapes.
  */
 public class Enemy {
-    public static final float W = 32f, H = 58f;     // sprite size
-    static final float SPEED = 60f;
-    static final float CHASE_RANGE = 200f;
-    static final float STOP_DIST = 4f;              // stops chasing when this close
+    /** Width of the enemy sprite on screen, in pixels. */
+    public static final float W = 32f;
+    /** Height of the enemy sprite on screen, in pixels. */
+    public static final float H = 58f;
+    static final float SPEED = 60f;                 // chase and return-home speed, in pixels per second
+    static final float CHASE_RANGE = 200f;          // distance at which the enemy starts chasing the player
+    static final float STOP_DIST = 4f;              // stops moving when already this close to the player
+
+    static final float PATROL_SPEED = 35f;          // slower walking speed while pacing back and forth
+    static final float PATROL_RANGE = 80f;          // max distance (left or right) from homeX while patrolling
+
+    // Patrol directions in order: right, left, up, down.
+    private static final int[][] DIRS = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+    private int patrolDir = 0;
+    private boolean goingBack, atHome = true;
+    private Vector2 goal; // next BFS step, null if we don't have one
+
+    // Collision hitbox: slightly narrower and shorter than the drawn sprite so
+    // the enemy can fit comfortably through corridors without snagging on edges.
+    private static final float HITBOX_OFFSET_X = 6f;
+    private static final float HITBOX_OFFSET_Y = 6f;
+    private static final float HITBOX_WIDTH = 20f;
+    private static final float HITBOX_HEIGHT = 46f;
+
+    /** World x-coordinate of the bottom-left corner of the enemy sprite. */
+    public float x;
+    /** World y-coordinate of the bottom-left corner of the enemy sprite. */
+    public float y;
+    private final float homeX, homeY;               // spawn position used as the center of the patrol zone
     private final Maze maze;
 
-    public float x, y;                              // sprite bottom-left
-    private final float homeX, homeY;
-    private final Texture tex;                      // shared texture, owned (and disposed) by Main
-
-
-    // For initial testing, we are using a rectangle slightly narrower than the sprite
-    private static final float HB_X = 6f;
-    private static final float HB_Y = 6f;
-    private static final float HB_W = 20f;
-    private static final float HB_H = 46f;
+    // Four walking animations, indexed the same way as Player: 0 down, 1 left, 2 right, 3 up.
+    @SuppressWarnings("unchecked")
+    private final Animation<TextureRegion>[] walk = new Animation[4];
+    private int dir = 0;
+    private float stateTime;
 
     /**
-     * Creates an enemy at its home position.
+     * Creates a new Chirurgeon enemy at the given world position.
+     * The starting position is also saved as {@code (homeX, homeY)} for patrolling.
      *
-     * @param x initial sprite bottom-left x-coordinate; also the x-coordinate
-     *          to which the enemy returns when the player is out of range
-     * @param y initial sprite bottom-left y-coordinate; also the y-coordinate
-     *          to which the enemy returns when the player is out of range
-     * @param tex shared texture used to render this enemy; ownership remains
-     *            with the caller, normally {@link Main}
-     * @param maze maze used for hitbox collision checks
+     * @param x    starting x-coordinate (bottom-left of sprite)
+     * @param y    starting y-coordinate (bottom-left of sprite)
+     * @param maze the current level maze, used for wall collision and animations
      */
-    public Enemy(float x, float y, Texture tex, Maze maze) {
+    public Enemy(float x, float y, Maze maze) {
         this.x = x;
         this.y = y;
         this.homeX = x;
         this.homeY = y;
-        this.tex = tex;
         this.maze = maze;
+
+        // Animated tile IDs 3, 7, 11, and 15 in chirurgeons.tsx correspond to the four directions.
+        walk[0] = maze.animation("chirurgeons", 3);    // down
+        walk[1] = maze.animation("chirurgeons", 7);    // left
+        walk[2] = maze.animation("chirurgeons", 11);   // right
+        walk[3] = maze.animation("chirurgeons", 15);   // up
     }
 
     /**
-     * Computes the Euclidean distance from this enemy's sprite origin to a
-     * world position.
+     * Computes the straight-line (Euclidean) distance from this enemy to {@code (px, py)}.
      *
-     * <p>The same distance is used for detection, stopping thresholds, and
-     * normalization of a movement direction, ensuring those decisions use a
-     * consistent measure.</p>
-     *
-     * @param px target x-coordinate in world pixels
-     * @param py target y-coordinate in world pixels
-     * @return straight-line distance to the target, in world pixels
+     * @param px target x-coordinate
+     * @param py target y-coordinate
+     * @return distance in pixels
      */
     public float distanceTo(float px, float py) {
         float dx = px - x, dy = py - y;
@@ -74,107 +84,176 @@ public class Enemy {
     }
 
     /**
-     * Tests whether the enemy's narrower collision hitbox may occupy a
-     * proposed sprite position.
+     * Checks whether the enemy's collision hitbox would be free of walls at {@code (px, py)}.
      *
-     * @param px proposed sprite bottom-left x-coordinate
-     * @param py proposed sprite bottom-left y-coordinate
-     * @return {@code true} if the hitbox fits inside the maze without touching
-     *         a wall tile
+     * @param px candidate sprite x-coordinate
+     * @param py candidate sprite y-coordinate
+     * @return {@code true} if no wall overlaps the hitbox at that position
      */
     private boolean free(float px, float py) {
-        return maze.isAreaFree(
-            px + HB_X,
-            py + HB_Y,
-            HB_W,
-            HB_H
-        );
+        return maze.isAreaFree(px + HITBOX_OFFSET_X, py + HITBOX_OFFSET_Y, HITBOX_WIDTH, HITBOX_HEIGHT);
     }
 
     /**
-     * Updates chase or return-to-home movement for one frame.
+     * Updates the enemy for one frame: chases the player if they are within
+     * {@link #CHASE_RANGE}, otherwise walks back to its patrol line and paces
+     * left and right around {@code (homeX, homeY)}.
      *
-     * <p>If the player is closer than {@link #CHASE_RANGE}, the enemy moves
-     * toward the player but stops inside {@link #STOP_DIST}. The stopping
-     * distance prevents jitter and repeated attempts to occupy the exact same
-     * point. When the player leaves the detection range, the enemy instead
-     * returns to its recorded home position, with a small tolerance to avoid
-     * imperceptible correction movement at the destination.</p>
-     *
-     * @param dt elapsed time since the previous frame, in seconds
-     * @param playerX player's sprite-origin x-coordinate in world pixels
-     * @param playerY player's sprite-origin y-coordinate in world pixels
+     * @param dt      elapsed time since the last frame, in seconds
+     * @param playerX current player x-coordinate
+     * @param playerY current player y-coordinate
      */
     public void update(float dt, float playerX, float playerY) {
-        float d = distanceTo(playerX, playerY);
-        if (d < CHASE_RANGE) {
-            if (d > STOP_DIST) {
-                moveToward(playerX, playerY, d, dt);
-            }
+        float oldX = x;
+        float oldY = y;
+
+        float playerDistance = distanceTo(playerX, playerY);
+        if (playerDistance < CHASE_RANGE) {
+            atHome = goingBack = false;
+            if (playerDistance > STOP_DIST) navigate(playerX, playerY, dt);
+        } else if (!atHome) {
+            navigate(homeX, homeY, dt);
+            atHome = distanceTo(homeX, homeY) < 2f;
         } else {
-            float dHome = distanceTo(homeX, homeY);
-            if (dHome > 2f) {
-                moveToward(homeX, homeY, dHome, dt);
+            patrol(dt);
+        }
+
+        // Pick the facing direction and advance the walk animation using how far we
+        // actually moved (after wall collision), not how far we tried to move.
+        updateAnimation(dt, x - oldX, y - oldY);
+    }
+
+    /**
+     * Chooses which direction the enemy faces based on its actual movement this frame
+     * and advances the walking animation timer.
+     *
+     * @param dt elapsed time since the last frame, in seconds
+     * @param dx actual horizontal movement this frame, in pixels
+     * @param dy actual vertical movement this frame, in pixels
+     */
+    private void updateAnimation(float dt, float dx, float dy) {
+        if (dx == 0 && dy == 0) {
+            stateTime = 0; // standing still: reset to the idle first frame
+            return;
+        }
+
+        // Only switch between sideways and up/down when one axis is clearly larger
+        // (by at least 20%). Without this deadzone, diagonal movement would make the
+        // sprite rapidly flicker between two directions.
+        boolean horizontal = dir == 1 || dir == 2;
+        if (Math.abs(dx) > Math.abs(dy) * 1.2f) {
+            horizontal = true;
+        } else if (Math.abs(dy) > Math.abs(dx) * 1.2f) {
+            horizontal = false;
+        }
+
+        if (horizontal) {
+            if (dx < 0) dir = 1; // left
+            else dir = 2;        // right
+        } else {
+            if (dy < 0) dir = 0; // down
+            else dir = 3;        // up
+        }
+
+        stateTime += dt;
+    }
+
+    private void navigate(float tx, float ty, float dt) {
+        if (clearLine(tx, ty)) goal = new Vector2(tx, ty);
+        else if (goal == null || distanceTo(goal.x, goal.y) < 1f) goal = bfs(tx, ty);
+        float distance = distanceTo(goal.x, goal.y);
+        if (distance > 0) moveToward(goal.x, goal.y, distance, dt);
+    }
+
+    private boolean clearLine(float tx, float ty) {
+        for (float t = 0; t <= 1; t += 0.02f)
+            if (!free(x + (tx - x) * t, y + (ty - y) * t)) return false;
+        return true;
+    }
+
+    // BFS: returns the first step of the shortest path to the target.
+    private Vector2 bfs(float tx, float ty) {
+        Map<Vector2, Vector2> firstStep = new HashMap<>();
+        Queue<Vector2> queue = new ArrayDeque<>();
+        Vector2 start = new Vector2(x, y), best = start;
+        firstStep.put(start, start);
+        queue.add(start);
+        while (!queue.isEmpty() && firstStep.size() < 6000) {
+            Vector2 cell = queue.poll();
+            if (cell.dst(tx, ty) < best.dst(tx, ty)) best = cell;
+            if (cell.dst(tx, ty) < 8) break;
+            for (int[] d : DIRS) {
+                Vector2 next = new Vector2(cell.x + d[0] * 8, cell.y + d[1] * 8);
+                if (firstStep.containsKey(next) || !free(next.x, next.y)) continue;
+                firstStep.put(next, cell == start ? next : firstStep.get(cell));
+                queue.add(next);
             }
         }
+        return firstStep.get(best);
     }
 
     /**
-     * Moves toward a target while respecting speed, collision, and the
-     * remaining straight-line distance.
+     * Moves the enemy toward {@code (targetX, targetY)} at {@link #SPEED} while
+     * sliding along walls, clamping the step so it never overshoots the target.
      *
-     * <p>The per-frame travel is capped at {@code dist}, which prevents a
-     * large delta time from carrying the enemy past the target. The resulting
-     * vector is split into eight-pixel increments, then each x and y
-     * component is accepted independently when its hitbox remains free.</p>
-     *
-     * @param tx target x-coordinate in world pixels
-     * @param ty target y-coordinate in world pixels
-     * @param dist already-computed Euclidean distance to the target
-     * @param dt elapsed time since the previous frame, in seconds
+     * @param targetX  destination x-coordinate
+     * @param targetY  destination y-coordinate
+     * @param distance precomputed straight-line distance to the target (must be {@code > 0})
+     * @param dt       elapsed time since the last frame, in seconds
      */
-    private void moveToward(float tx, float ty, float dist, float dt) {
-        if (dist <= 0f) return;
+    private void moveToward(float targetX, float targetY, float distance, float dt) {
+        // Clamp step distance to the remaining gap so a lag spike cannot jump past the target.
+        float travel = Math.min(SPEED * dt, distance);
 
-        float movement = Math.min(SPEED * dt, dist);
+        // Divide by distance to turn (target - position) into a unit vector (length 1),
+        // then multiply by travel to get the exact x/y step for this frame.
+        float dx = (targetX - x) / distance * travel;
+        float dy = (targetY - y) / distance * travel;
 
-        float dx = (tx - x) / dist * movement;
-        float dy = (ty - y) / dist * movement;
+        Vector2 next = Movement.moveWithSlide(x, y, dx, dy, (px, py) -> free(px, py));
+        x = next.x;
+        y = next.y;
+    }
 
-        float maxStep = 8f;
+    /**
+     * Paces right, left, up and down around {@code (homeX, homeY)} at {@link #PATROL_SPEED},
+     * turning back when the enemy bumps into a wall or reaches the edge of its {@link #PATROL_RANGE}.
+     *
+     * @param dt elapsed time since the last frame, in seconds
+     */
+    private void patrol(float dt) {
+        int sign = goingBack ? -1 : 1;
+        float step = PATROL_SPEED * dt, beforeX = x, beforeY = y;
+        Vector2 next = Movement.moveWithSlide(x, y, DIRS[patrolDir][0] * sign * step, DIRS[patrolDir][1] * sign * step, (px, py) -> free(px, py));
+        x = next.x;
+        y = next.y;
 
-        int steps = Math.max(
-            1,
-            (int) Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) / maxStep)
-        );
-
-        float stepX = dx / steps;
-        float stepY = dy / steps;
-
-        for (int i = 0; i < steps; i++) {
-            if (free(x + stepX, y)) x += stepX;
-            if (free(x, y + stepY)) y += stepY;
+        boolean hitWall = Math.abs(x - beforeX) + Math.abs(y - beforeY) < 0.1f;
+        float out = (x - homeX) * DIRS[patrolDir][0] + (y - homeY) * DIRS[patrolDir][1];
+        if (!goingBack && (hitWall || out >= PATROL_RANGE)) goingBack = true;
+        else if (goingBack && (hitWall || out <= 0)) {
+            goingBack = false;
+            patrolDir = (patrolDir + 1) % 4;
         }
     }
 
     /**
-     * Returns the row used to interleave this enemy with maze rows during
-     * drawing.
+     * Returns the tile row the enemy is currently standing in, used by
+     * {@link GameScreen} to draw characters and walls in the correct front-to-back order.
      *
-     * @param tileHeight height of a maze tile in world pixels
-     * @return zero-based row containing the enemy sprite origin
+     * @param tileHeight height of one map tile, in pixels
+     * @return zero-based tile row index
      */
     public int row(float tileHeight) {
         return (int) (y / tileHeight);
     }
 
     /**
-     * Draws this enemy with the shared texture.
+     * Draws the current walking animation frame of the enemy.
      *
-     * @param batch active sprite batch configured with the game camera's
-     *              projection matrix
+     * @param batch the active {@link SpriteBatch} to draw into
      */
     public void draw(SpriteBatch batch) {
-        batch.draw(tex, x, y, W, H);
+        batch.draw(walk[dir].getKeyFrame(stateTime), x, y, W, H);
     }
 }

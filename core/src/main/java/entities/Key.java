@@ -1,15 +1,18 @@
 package entities;
 
+/**
+ * The key of a level. The player needs it to open the exit.
+ *
+ * @author Yusif
+ */
 public class Key {
-
-    private final float x;
+    private final float x; // center of the key in the world
     private final float y;
     private boolean collected;
 
     public Key(float x, float y) {
         this.x = x;
         this.y = y;
-        this.collected = false;
     }
 
     public float getX() {
@@ -26,5 +29,10 @@ public class Key {
 
     public void collect() {
         collected = true;
+    }
+
+    /** Puts the key back in the level, used when the player dies. */
+    public void drop() {
+        collected = false;
     }
 }

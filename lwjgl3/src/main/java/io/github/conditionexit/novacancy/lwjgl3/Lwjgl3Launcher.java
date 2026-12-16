@@ -10,13 +10,13 @@ public class Lwjgl3Launcher {
     }
 
     private static Lwjgl3Application createApplication() {
-        return new Lwjgl3Application(new io.github.conditionexit.novacancy.Main(), getDefaultConfiguration());
+        return new Lwjgl3Application(new entities.Main(), getDefaultConfiguration());
     }
 
     private static Lwjgl3ApplicationConfiguration getDefaultConfiguration() {
         Lwjgl3ApplicationConfiguration configuration = new Lwjgl3ApplicationConfiguration();
         configuration.setTitle("No-Vacancy");
-        //// Vsync limits the frames per second to what your hardware can display, and helps eliminate
+        //// Vsync limits the frames per second to what yo  ur hardware can display, and helps eliminate
         //// screen tearing. This setting doesn't always work on Linux, so the line after is a safeguard.
         configuration.useVsync(true);
         //// Limits FPS to the refresh rate of the currently active monitor, plus 1 to try to match fractional
@@ -44,3 +44,4 @@ public class Lwjgl3Launcher {
         return configuration;
     }
 }
+
