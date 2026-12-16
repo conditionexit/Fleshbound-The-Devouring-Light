@@ -2,6 +2,7 @@ package entities.menu;
 
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Preferences;
+import com.badlogic.gdx.utils.Array;
 
 /**
  * Saves the player's progress using libGDX Preferences (a small file on disk).
@@ -14,6 +15,11 @@ public final class SaveData {
     private static final String PREFS_NAME = "no-vacancy-save";
     private static final String KEY_LAST = "lastLevel";
     private static final String KEY_UNLOCKED = "highestUnlocked";
+
+    private static final String KEY_RUN_TIME = "runTime";
+    private static final String KEY_RUN_VALID = "runValid";
+    private static final String KEY_BOARD = "leaderboard";
+    private static final int BOARD_SIZE = 10;
 
     private final Preferences prefs = Gdx.app.getPreferences(PREFS_NAME);
 
@@ -83,4 +89,55 @@ public final class SaveData {
     private static int clamp(int index) {
         return Math.max(0, Math.min(index, LevelRegistry.count() - 1));
     }
+
+    /** One leaderboard entry. */
+    public static final class Score {
+        public final float time;
+        public final long date; // System.currentTimeMillis()
+        public Score(float time, long date) { this.time = time; this.date = date; }
+    }
+
+    public float runTime()     { return prefs.getFloat(KEY_RUN_TIME, 0f); }
+    public boolean runValid()  { return prefs.getBoolean(KEY_RUN_VALID, false); }
+
+    public void saveRun(float time, boolean valid) {
+        prefs.putFloat(KEY_RUN_TIME, time);
+        prefs.putBoolean(KEY_RUN_VALID, valid);
+        prefs.flush();
+    }
+
+    /** All saved times, fastest first. */
+    public Array<Score> leaderboard() {
+        Array<Score> list = new Array<>();
+        String raw = prefs.getString(KEY_BOARD, "");
+        if (raw.isEmpty()) return list;
+        for (String part : raw.split(";")) {
+            String[] f = part.split(",");
+            try {
+                list.add(new Score(Float.parseFloat(f[0]), Long.parseLong(f[1])));
+            } catch (RuntimeException ignored) { } // skip corrupted entries
+        }
+        return list;
+    }
+
+    /** Adds a finished run. Returns its rank (1 = best), or -1 if it didn't make the top 10. */
+    public int addTime(float time) {
+        Array<Score> list = leaderboard();
+        Score entry = new Score(time, System.currentTimeMillis());
+        list.add(entry);
+        list.sort((a, b) -> Float.compare(a.time, b.time));
+        int rank = list.indexOf(entry, true) + 1;
+        while (list.size > BOARD_SIZE) list.pop();
+
+        StringBuilder sb = new StringBuilder();
+        for (Score s : list) {
+            if (sb.length() > 0) sb.append(';');
+            sb.append(s.time).append(',').append(s.date);
+        }
+        prefs.putString(KEY_BOARD, sb.toString());
+        prefs.flush();
+        return rank > BOARD_SIZE ? -1 : rank;
+    }
+
+
 }

@@ -12,6 +12,7 @@ public class MenuScreen extends UiScreen {
             addButton("CONTINUE", () -> game.continueGame());
         }
         addButton("LEVELS", () -> game.showLevelSelect());
+        addButton("LEADERBOARD", () -> game.showLeaderboard());
         addButton("SETTINGS", () -> game.showSettings());
         addButton("QUIT", () -> Gdx.app.exit());
     }

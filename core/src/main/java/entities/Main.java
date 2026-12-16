@@ -35,11 +35,26 @@ public class Main extends Game {
     // Notice: showGameOver() intentionally does not reset currentLevel to -1, so the RETRY button knows which level to restart!
     private int currentLevel = -1;
 
+
+
+    private RunTimer runTimer;
+    public RunTimer runTimer() {return runTimer;}
+
+    public void persistRun(){
+        save.saveRun(runTimer.elapsed(), runTimer.isValid());
+    }
+
+
+
+
     @Override
     public void create() { // runs once when the window opens
         DisplaySettings.load(); // apply saved resolution / fullscreen settings
         audio = new AudioManager(); // load saved audio volumes
-        save = new SaveData(); // load progress file
+        save = new SaveData();// load progress file
+        runTimer = new RunTimer();
+        runTimer.load(save.runTime(), save.runValid());
+
         showMenu(); // queues new MenuScreen(this). Notice: this—Main passes a reference to itself into every screen
         // so screens can call game.showSettings(), game.audio(), game.save(), etc.
     }
@@ -61,6 +76,9 @@ public class Main extends Game {
             game.showSettings(); // "Hey Main, please switch the screen to SettingsScreen!"
          */
     }
+    public void showLeaderboard() {
+        queue(new LeaderboardScreen(this));
+    }
 
     public void showLevelSelect() {
         currentLevel = -1;
@@ -81,7 +99,12 @@ public class Main extends Game {
 
     /** Opens the victory screen after the player finishes the final level. */
     public void showGameWin() {
-        queue(new GameWinScreen(this));
+        float time = runTimer.elapsed();
+        boolean counted = runTimer.isValid();
+        int rank = counted ? save.addTime(time) : -1;
+        runTimer.clear();          // the run is over, CONTINUE must not resume it
+        persistRun();
+        queue(new GameWinScreen(this, time, counted, rank));
     }
 
     /**
@@ -134,7 +157,16 @@ public class Main extends Game {
 
     /** "START GAME" button: starts from level 1. */
     public void startNewGame() {
+        runTimer.restart();
+        persistRun();
         startLevel(0);
+    }
+
+    /** Starting a level from LEVEL SELECT: allowed, but the run is not ranked. */
+    public void startPracticeLevel(int index) {
+        runTimer.invalidate();
+        persistRun();
+        startLevel(index);
     }
 
     /**

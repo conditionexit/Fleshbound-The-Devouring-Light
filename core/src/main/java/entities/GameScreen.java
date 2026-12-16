@@ -136,6 +136,7 @@ public class GameScreen extends ScreenAdapter {
     }
 
     private void saveProgress() {
+        game.persistRun();
         if (finished || player == null) return;
         game.save().saveProgress(level, player.x, player.y, player.getLives(),
             key != null && key.isCollected(),
@@ -174,7 +175,8 @@ public class GameScreen extends ScreenAdapter {
         drawGateArrow();
         String levelText = (level+1) + "/" + LevelRegistry.count();
         hud.draw(batch, player.getLives(), Player.MAX_LIVES,
-            key != null && key.isCollected(), levelText);
+            key != null && key.isCollected(), levelText,
+            RunTimer.format(game.runTimer().elapsed()));
     }
 
     /**
@@ -236,6 +238,7 @@ public class GameScreen extends ScreenAdapter {
 
     /** One step of the game logic. */
     private void updateGame(float dt) {
+        game.runTimer().update(dt);
         player.update(dt);
         updateEnemies(dt);
         updateTraps(dt);
