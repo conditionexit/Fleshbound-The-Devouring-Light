@@ -1,4 +1,4 @@
-package io.github.conditionexit.novacancy.lwjgl3;
+package io.github.conditionexit.novacancy.lwjgl3;   
 
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3Application;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3ApplicationConfiguration;

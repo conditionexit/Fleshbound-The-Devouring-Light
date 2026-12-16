@@ -162,9 +162,10 @@ public class Main extends Game {
         startLevel(0);
     }
 
-    /** Starting a level from LEVEL SELECT: allowed, but the run is not ranked. */
-    public void startPracticeLevel(int index) {
-        runTimer.invalidate();
+    /** Called by LEVEL SELECT. Only picking level 1 gives a fresh ranked run. */
+    public void startFromLevelSelect(int index) {
+        if (index == 0) runTimer.restart();   // same as START GAME
+        else runTimer.invalidate();           // jumped into the middle: not ranked
         persistRun();
         startLevel(index);
     }

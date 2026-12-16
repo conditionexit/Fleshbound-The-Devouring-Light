@@ -13,7 +13,7 @@ public final class LevelSelectScreen extends UiScreen {
             String label = LevelRegistry.get(i).name;
             if (!unlocked) label += " (LOCKED)";
             addButton(label, unlocked, () -> game.startLevel(index));
-            addButton(label, unlocked, () -> game.startPracticeLevel(index));
+
         }
         addButton("BACK", () -> game.showMenu());
 
