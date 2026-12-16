@@ -7,9 +7,8 @@ import com.badlogic.gdx.math.Vector2;
 import java.util.*;
 
 /**
- * A Chirurgeon enemy that patrols around its spawn point, chases the player
- * when they come within {@link #CHASE_RANGE}, and walks back to its patrol
- * line once the player escapes.
+ * A Chirurgeon enemy that waits at its spawn point, chases the player
+ * when they come within {@link #CHASE_RANGE}, and walks back once the player escapes.
  */
 public class Enemy {
     /** Width of the enemy sprite on screen, in pixels. */
@@ -20,13 +19,9 @@ public class Enemy {
     static final float CHASE_RANGE = 200f;          // distance at which the enemy starts chasing the player
     static final float STOP_DIST = 4f;              // stops moving when already this close to the player
 
-    static final float PATROL_SPEED = 35f;          // slower walking speed while pacing back and forth
-    static final float PATROL_RANGE = 80f;          // max distance (left or right) from homeX while patrolling
-
-    // Patrol directions in order: right, left, up, down.
+    // The four directions BFS can step in: right, left, up, down.
     private static final int[][] DIRS = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
-    private int patrolDir = 0;
-    private boolean goingBack, atHome = true;
+    private boolean atHome = true;
     private Vector2 goal; // next BFS step, null if we don't have one
 
     // Collision hitbox: slightly narrower and shorter than the drawn sprite so
@@ -40,7 +35,7 @@ public class Enemy {
     public float x;
     /** World y-coordinate of the bottom-left corner of the enemy sprite. */
     public float y;
-    private final float homeX, homeY;               // spawn position used as the center of the patrol zone
+    private final float homeX, homeY;               // spawn position the enemy returns to
     private final Maze maze;
 
     // Four walking animations, indexed the same way as Player: 0 down, 1 left, 2 right, 3 up.
@@ -51,7 +46,7 @@ public class Enemy {
 
     /**
      * Creates a new Chirurgeon enemy at the given world position.
-     * The starting position is also saved as {@code (homeX, homeY)} for patrolling.
+     * The starting position is also saved as {@code (homeX, homeY)} so the enemy can return to it.
      *
      * @param x    starting x-coordinate (bottom-left of sprite)
      * @param y    starting y-coordinate (bottom-left of sprite)
@@ -96,8 +91,7 @@ public class Enemy {
 
     /**
      * Updates the enemy for one frame: chases the player if they are within
-     * {@link #CHASE_RANGE}, otherwise walks back to its patrol line and paces
-     * left and right around {@code (homeX, homeY)}.
+     * {@link #CHASE_RANGE}, otherwise walks back to {@code (homeX, homeY)} and waits there.
      *
      * @param dt      elapsed time since the last frame, in seconds
      * @param playerX current player x-coordinate
@@ -109,13 +103,11 @@ public class Enemy {
 
         float playerDistance = distanceTo(playerX, playerY);
         if (playerDistance < CHASE_RANGE) {
-            atHome = goingBack = false;
+            atHome = false;
             if (playerDistance > STOP_DIST) navigate(playerX, playerY, dt);
         } else if (!atHome) {
             navigate(homeX, homeY, dt);
             atHome = distanceTo(homeX, homeY) < 2f;
-        } else {
-            patrol(dt);
         }
 
         // Pick the facing direction and advance the walk animation using how far we
@@ -213,28 +205,6 @@ public class Enemy {
         Vector2 next = Movement.moveWithSlide(x, y, dx, dy, (px, py) -> free(px, py));
         x = next.x;
         y = next.y;
-    }
-
-    /**
-     * Paces right, left, up and down around {@code (homeX, homeY)} at {@link #PATROL_SPEED},
-     * turning back when the enemy bumps into a wall or reaches the edge of its {@link #PATROL_RANGE}.
-     *
-     * @param dt elapsed time since the last frame, in seconds
-     */
-    private void patrol(float dt) {
-        int sign = goingBack ? -1 : 1;
-        float step = PATROL_SPEED * dt, beforeX = x, beforeY = y;
-        Vector2 next = Movement.moveWithSlide(x, y, DIRS[patrolDir][0] * sign * step, DIRS[patrolDir][1] * sign * step, (px, py) -> free(px, py));
-        x = next.x;
-        y = next.y;
-
-        boolean hitWall = Math.abs(x - beforeX) + Math.abs(y - beforeY) < 0.1f;
-        float out = (x - homeX) * DIRS[patrolDir][0] + (y - homeY) * DIRS[patrolDir][1];
-        if (!goingBack && (hitWall || out >= PATROL_RANGE)) goingBack = true;
-        else if (goingBack && (hitWall || out <= 0)) {
-            goingBack = false;
-            patrolDir = (patrolDir + 1) % 4;
-        }
     }
 
     /**
