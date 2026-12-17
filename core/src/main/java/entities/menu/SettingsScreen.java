@@ -1,5 +1,7 @@
 package entities.menu;
 
+import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.Input;
 import display.DisplaySettings;
 import entities.Main;
 
@@ -9,9 +11,11 @@ public final class SettingsScreen extends UiScreen {
     private static final int MASTER = 0, MUSIC = 1, SFX = 2;
 
     private final AudioManager audio;
+    private final boolean fromPause;
 
-    public SettingsScreen(Main game) {
+    public SettingsScreen(Main game, boolean fromPause) {
         super(game, "SETTINGS");
+        this.fromPause = fromPause;
         audio = game.audio();
         rebuild();
     }
@@ -43,6 +47,15 @@ public final class SettingsScreen extends UiScreen {
         });
 
         addButton("BACK", () -> game.showMenu());
+    }
+
+    @Override
+    public void render(float delta) {
+        if (fromPause && Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE)) {
+            game.resumeGame();
+            return;
+        }
+        super.render(delta);
     }
 
     @Override

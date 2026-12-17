@@ -82,6 +82,7 @@ public class GameScreen extends ScreenAdapter {
         // libGDX calls show() every time setScreen() switches back to this screen.
         // Returning early prevents reloading the map and duplicating enemies on resume.
         if (initialized) {
+            if (player != null) player.setSfxVolume(game.audio().sfxVolume());
             return;
         }
         initialized = true;

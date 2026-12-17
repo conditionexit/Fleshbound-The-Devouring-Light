@@ -86,7 +86,11 @@ public class Main extends Game {
     }
 
     public void showSettings() {
-        queue(new SettingsScreen(this));
+        showSettings(false);
+    }
+
+    public void showSettings(boolean fromPause) {
+        queue(new SettingsScreen(this, fromPause));
     }
 
     /**
