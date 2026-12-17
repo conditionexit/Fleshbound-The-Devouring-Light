@@ -19,8 +19,10 @@ import com.badlogic.gdx.utils.Array;
 import com.badlogic.gdx.utils.XmlReader;
 
 import java.io.IOException;
-import java.io.Reader;
+import java.io.StringReader;
+import java.util.HashSet;
 import java.util.Properties;
+import java.util.Set;
 
 /**
  * One level, loaded from a .properties file (converted from a Tiled .tmx map).
@@ -65,22 +67,32 @@ public class Maze {
         map.setOwnedResources(textures);
 
         try {
-            Properties p = new Properties();
-            try (Reader reader = Gdx.files.internal(file).reader("UTF-8")) {
-                p.load(reader);
-            }
+            Properties p = loadProperties(Gdx.files.internal(file).readString("UTF-8"));
 
             int width = intOf(p, "map.width");
             int height = intOf(p, "map.height");
             int tileW = intOf(p, "map.tilewidth");
             int tileH = intOf(p, "map.tileheight");
-
-            for (int i = 0; i < intOf(p, "tileset.count"); i++) {
-                String k = "tileset." + i + ".";
-                loadTileset(p.getProperty(k + "source"), intOf(p, k + "firstgid"), textures);
+            if (width <= 0 || height <= 0 || tileW <= 0 || tileH <= 0) {
+                throw new IllegalArgumentException("Invalid map size");
             }
 
-            for (String layerName : p.getProperty("layer.names").split(",")) {
+            int tilesetCount = intOf(p, "tileset.count");
+            if (tilesetCount <= 0) throw new IllegalArgumentException("Missing tilesets");
+            for (int i = 0; i < tilesetCount; i++) {
+                String k = "tileset." + i + ".";
+                String source = p.getProperty(k + "source");
+                if (source == null || source.isBlank()) {
+                    throw new IllegalArgumentException("Missing key: " + k + "source");
+                }
+                loadTileset(source, intOf(p, k + "firstgid"), textures);
+            }
+
+            String layerNames = p.getProperty("layer.names");
+            if (layerNames == null || layerNames.isBlank()) {
+                throw new IllegalArgumentException("Missing key: layer.names");
+            }
+            for (String layerName : layerNames.split(",")) {
                 map.getLayers().add(loadLayer(p, layerName, width, height, tileW, tileH));
             }
 
@@ -95,11 +107,29 @@ public class Maze {
 
             loadObjects(p, height * tileH);
             loaded = true;
+            Gdx.app.log("Maze", "VALID map: " + file);
         } catch (IOException | RuntimeException e) {
             // Missing or broken level file: print the error, GameScreen will show a black screen.
             loaded = false;
-            Gdx.app.error("Maze", "Could not load map: " + file, e);
+            Gdx.app.error("Maze", "INVALID map: " + file + " (" + e.getMessage() + ")");
         }
+    }
+
+    static Properties loadProperties(String text) throws IOException {
+        Set<String> seen = new HashSet<>();
+        for (String raw : text.split("\\r?\\n")) {
+            String line = raw.trim();
+            if (line.isEmpty() || line.startsWith("#") || line.startsWith("!")) continue;
+            int eq = line.indexOf('=');
+            if (eq <= 0) throw new IllegalArgumentException("Bad line: " + line);
+            String key = line.substring(0, eq).trim();
+            if (!seen.add(key)) throw new IllegalArgumentException("Duplicate key: " + key);
+        }
+        if (seen.isEmpty()) throw new IllegalArgumentException("Empty map file");
+
+        Properties p = new Properties();
+        p.load(new StringReader(text));
+        return p;
     }
 
     private static int intOf(Properties p, String key) {
@@ -147,12 +177,21 @@ public class Maze {
         TiledMapTileLayer layer = new TiledMapTileLayer(width, height, tileW, tileH);
         layer.setName(name);
 
-        String[] gids = p.getProperty("layer." + name + ".data").split(",");
+        String data = p.getProperty("layer." + name + ".data");
+        if (data == null) throw new IllegalArgumentException("Missing data for layer " + name);
+        String[] gids = data.split(",");
+        if (gids.length != width * height) {
+            throw new IllegalArgumentException("Wrong tile count in layer " + name);
+        }
         String flipData = p.getProperty("layer." + name + ".flips");
         String[] flips = flipData == null ? null : flipData.split(",");
+        if (flips != null && flips.length != gids.length) {
+            throw new IllegalArgumentException("Wrong flip count in layer " + name);
+        }
 
         for (int i = 0; i < gids.length; i++) {
             int gid = Integer.parseInt(gids[i]);
+            if (gid < 0) throw new IllegalArgumentException("Negative gid in layer " + name);
             if (gid == 0) continue;
 
             TiledMapTile tile = map.getTileSets().getTile(gid);
@@ -187,7 +226,10 @@ public class Maze {
 
     /** Reads the player, enemies, items, traps, saws and exit. */
     private void loadObjects(Properties p, float mapPixelHeight) {
-        for (int i = 0; i < intOf(p, "object.count"); i++) {
+        int count = intOf(p, "object.count");
+        if (count < 0) throw new IllegalArgumentException("Invalid object.count");
+        boolean hasSpawn = false;
+        for (int i = 0; i < count; i++) {
             String k = "object." + i + ".";
             String name = p.getProperty(k + "name", "");
             String type = p.getProperty(k + "type", "");
@@ -198,8 +240,10 @@ public class Maze {
             // In Tiled a rectangle's y is its top edge, so subtract height for libGDX's bottom-left y.
             float y = mapPixelHeight - floatOf(p, k + "y") - h;
 
-            if ("player_spawn".equals(name)) playerSpawn.set(x, y);
-            else if ("enemy".equals(type)) enemySpawns.add(new Vector2(x, y));
+            if ("player_spawn".equals(name)) {
+                playerSpawn.set(x, y);
+                hasSpawn = true;
+            } else if ("enemy".equals(type)) enemySpawns.add(new Vector2(x, y));
             else if ("key".equals(type)) keySpawn = new Vector2(x, y);
             else if ("potion".equals(type)) potionSpawn = new Vector2(x, y);
             else if ("speedboost".equals(type)) speedBoostSpawn = new Vector2(x, y);
@@ -207,6 +251,8 @@ public class Maze {
             else if ("saw".equals(type)) saws.add(new Saw(x, y, 32));
             else if ("exit".equals(name)) exitArea = new Rectangle(x, y, w, h);
         }
+        if (!hasSpawn) throw new IllegalArgumentException("Missing player_spawn");
+        if (exitArea == null) throw new IllegalArgumentException("Missing exit");
     }
 
     public boolean isLoaded() {
