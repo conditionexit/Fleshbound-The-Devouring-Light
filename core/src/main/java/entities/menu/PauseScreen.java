@@ -21,6 +21,7 @@ public final class PauseScreen extends UiScreen {
     public PauseScreen(Main game) {
         super(game, "PAUSED");
         addButton("CONTINUE", () -> game.resumeGame());
+        addButton("SETTINGS", () -> game.showSettings(true));
         addButton("RETURN TO MENU", () -> game.showMenu());
         addButton("QUIT", () -> Gdx.app.exit());
     }

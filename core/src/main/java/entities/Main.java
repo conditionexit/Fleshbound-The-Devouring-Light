@@ -13,8 +13,8 @@ import entities.menu.*;
  * shared by all screens, so the music keeps playing when the screen changes.</p>
  */
 
-// This class is the controller / traffic cop of the entire game
 public class Main extends Game {
+    // This class is the controller / traffic cop of the entire game
     // extends game: Game is a libGDX class that holds one active Screen at a time (e.g., MenuScreen, GameScreen, PauseScreen).
     // When libGDX calls Main.render(), super.render() automatically forwards it to the active screen's render(delta).
 
@@ -38,8 +38,19 @@ public class Main extends Game {
 
 
     private RunTimer runTimer;
+
+    /** Creates the game instance; libGDX invokes {@link #create()} once the window is ready. */
+    public Main() {
+    }
+
+    /**
+     * Returns the shared speedrun timer for the active game session.
+     *
+     * @return the shared {@link RunTimer} instance
+     */
     public RunTimer runTimer() {return runTimer;}
 
+    /** Persists the current run timer elapsed time and validity flag to disk. */
     public void persistRun(){
         save.saveRun(runTimer.elapsed(), runTimer.isValid());
     }
@@ -47,6 +58,10 @@ public class Main extends Game {
 
 
 
+    /**
+     * Initializes display settings, audio, save data, and the run timer when
+     * the desktop window opens, then queues the main menu.
+     */
     @Override
     public void create() { // runs once when the window opens
         DisplaySettings.load(); // apply saved resolution / fullscreen settings
@@ -59,12 +74,23 @@ public class Main extends Game {
         // so screens can call game.showSettings(), game.audio(), game.save(), etc.
     }
 
+    /**
+     * Returns the shared audio manager used for music and SFX volumes.
+     *
+     * @return the shared {@link AudioManager}
+     */
     public AudioManager audio() { return audio; }
 
+    /**
+     * Returns the shared save-data handler for level progress and leaderboard entries.
+     *
+     * @return the shared {@link SaveData}
+     */
     public SaveData save() { return save; }
 
     // ---------- going to other screens ----------
 
+    /** Resets {@code currentLevel} to {@code -1} and queues {@link MenuScreen}. */
     public void showMenu() {
         currentLevel = -1;
         queue(new MenuScreen(this)); // clarifying:
@@ -76,17 +102,30 @@ public class Main extends Game {
             game.showSettings(); // "Hey Main, please switch the screen to SettingsScreen!"
          */
     }
+
+    /** Queues {@link LeaderboardScreen} to display the fastest recorded runs. */
     public void showLeaderboard() {
         queue(new LeaderboardScreen(this));
     }
 
+    /** Resets {@code currentLevel} to {@code -1} and queues {@link LevelSelectScreen}. */
     public void showLevelSelect() {
         currentLevel = -1;
         queue(new LevelSelectScreen(this));
     }
 
+    /** Queues {@link SettingsScreen} opened from the main menu. */
     public void showSettings() {
-        queue(new SettingsScreen(this));
+        showSettings(false);
+    }
+
+    /**
+     * Queues {@link SettingsScreen}.
+     *
+     * @param fromPause {@code true} if opened from {@link PauseScreen} so {@code ESC} resumes gameplay
+     */
+    public void showSettings(boolean fromPause) {
+        queue(new SettingsScreen(this, fromPause));
     }
 
     /**
@@ -162,7 +201,13 @@ public class Main extends Game {
         startLevel(0);
     }
 
-    /** Called by LEVEL SELECT. Only picking level 1 gives a fresh ranked run. */
+    /**
+     * Starts a level chosen from {@link LevelSelectScreen}.
+     * Resets the run timer and marks the run unranked unless Level 1 (index {@code 0})
+     * was selected, then persists the timer and loads the level.
+     *
+     * @param index 0-based level index in {@link LevelRegistry}
+     */
     public void startFromLevelSelect(int index) {
         runTimer.restart();                    // clock back to 0 on every pick
         if (index != 0) runTimer.invalidate(); // level 2 or 3 = practice, not ranked
@@ -191,11 +236,16 @@ public class Main extends Game {
 
     public void startLevel(int index) {
         if (!LevelRegistry.isValid(index)) return; // validates index
-        discardPausedGame(); // clears and paused game states
         save.clearProgress(); // wipes mid-level checkpoints so we start fresh
-        openLevel(index); // open the level
+        openLevel(index); // open the level (also clears any paused game state)
     }
 
+    /**
+     * Disposes any paused level, records the started level in save data, and
+     * queues a new {@link GameScreen} for {@code index}. Ignores invalid indices.
+     *
+     * @param index 0-based level index in {@link LevelRegistry}
+     */
     private void openLevel(int index) {
         if (!LevelRegistry.isValid(index)) return; // no matter who calls this method we always verify the level is valid
         discardPausedGame();
@@ -259,6 +309,12 @@ public class Main extends Game {
       • So if (pending != null) pending.dispose(); cleans up screenA first, then sets pending = screenB → "last one wins" with zero memory leaks.
      */
 
+    /**
+     * Schedules {@code next} to become the active screen at the start of the
+     * next frame. Disposes any previously queued screen so GPU resources are not leaked.
+     *
+     * @param next screen to switch to on the next call to {@link #render()}
+     */
     private void queue(Screen next) {
         if (pending != null) pending.dispose(); // two requests in one frame: the last one wins
         pending = next;
@@ -271,6 +327,10 @@ public class Main extends Game {
     // we would be destroying MenuScreen's SpriteBatch/BitmapFont while MenuScreen.render() hasn't finished yet → crash!
     // instead queue() stores next in pending (and if 2 clicks somehow happened in one frame disposes the first unused pending)
 
+    /**
+     * Applies any pending screen switch (updating background music and disposing
+     * the previous screen unless paused), then renders the active screen.
+     */
     @Override
     public void render() {
         // At the start of next frame, Main.render() runs:
@@ -279,7 +339,6 @@ public class Main extends Game {
             // we use these if else statements to determine which part fo the game we are in to select proper music
             if (pending instanceof GameScreen) audio.playMusic(AudioManager.GAME_MUSIC); // pick the game music
             else if (pending instanceof PauseScreen) audio.playMusic(AudioManager.PAUSE_MUSIC); // pick pause screen music
-            else if (pending instanceof GameWinScreen) audio.playMusic(AudioManager.WIN_MUSIC); // pick win music
             else audio.playMusic(AudioManager.MENU_MUSIC); // pick menu music
             setScreen(pending); // calls hide() on the old screen and show() on the new one
             pending = null; // clear pending
@@ -289,6 +348,7 @@ public class Main extends Game {
         super.render(); // draws the newly active current screen
     }
 
+    /** Frees the active screen, any paused or pending screens, shared shadow texture, and audio resources. */
     @Override
     public void dispose() { // cleanup, closes everything
         Screen current = getScreen();

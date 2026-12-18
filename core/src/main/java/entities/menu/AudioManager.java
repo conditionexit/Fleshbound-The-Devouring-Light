@@ -13,10 +13,12 @@ import com.badlogic.gdx.math.MathUtils;
  */
 public final class AudioManager {
     private static final String PREFS_NAME = "no-vacancy-settings";
+    /** Asset path for the main menu background music track. */
     public static final String MENU_MUSIC = "Audio/Music/Empty Orpheum.ogg";
-    public static final String GAME_MUSIC = "Audio/Music/solitarieña.ogg";
+    /** Asset path for the in-level gameplay background music track. */
+    public static final String GAME_MUSIC = "Audio/Music/solitariena.ogg";
+    /** Asset path for the pause menu background music track. */
     public static final String PAUSE_MUSIC = "Audio/Music/Lingering Hallways.ogg";
-    public static final String WIN_MUSIC = "Sounds/GameWin.wav";
 
     private final Preferences prefs = Gdx.app.getPreferences(PREFS_NAME);
     private float master;
@@ -26,6 +28,7 @@ public final class AudioManager {
     private Music track;
     private String currentTrack;
 
+    /** Loads previously saved master, music, SFX, and mute settings from disk. */
     public AudioManager() {
         master = prefs.getFloat("master", 1.0f);
         music = prefs.getFloat("music", 0.6f);
@@ -33,7 +36,12 @@ public final class AudioManager {
         muted = prefs.getBoolean("muted", false);
     }
 
-    /** Switches to the given looping music file, or keeps playing if already active. */
+    /**
+     * Switches to the given looping background music file, or keeps playing if
+     * it is already active. Logs and recovers cleanly if the file cannot be loaded.
+     *
+     * @param file asset path to the music track inside {@code assets/}
+     */
     public void playMusic(String file) {
         if (file.equals(currentTrack) && track != null) {
             applyMusicVolume();
@@ -54,6 +62,7 @@ public final class AudioManager {
         }
     }
 
+    /** Stops and disposes the currently loaded music track, if any. */
     private void stopMusic() {
         if (track != null) {
             track.stop();
@@ -63,39 +72,91 @@ public final class AudioManager {
         currentTrack = null;
     }
 
+    /** Applies the computed {@link #musicVolume()} to the currently active music track. */
     private void applyMusicVolume() {
         if (track != null) track.setVolume(musicVolume());
     }
 
-    /** Actual music volume (master * music, or 0 when muted). */
+    /**
+     * Returns the effective music volume ({@code master * music}, or {@code 0} when muted).
+     *
+     * @return effective music volume in {@code [0, 1]}
+     */
     public float musicVolume() {
         return muted ? 0f : master * music;
     }
 
-    /** Actual sound-effect volume (master * sfx, or 0 when muted). */
+    /**
+     * Returns the effective sound-effect volume ({@code master * sfx}, or {@code 0} when muted).
+     *
+     * @return effective SFX volume in {@code [0, 1]}
+     */
     public float sfxVolume() {
         return muted ? 0f : master * sfx;
     }
 
+    /**
+     * Returns the master volume slider value.
+     *
+     * @return master volume in {@code [0, 1]}
+     */
     public float getMaster() { return master; }
+
+    /**
+     * Returns the music volume slider value.
+     *
+     * @return music volume in {@code [0, 1]}
+     */
     public float getMusic()  { return music; }
+
+    /**
+     * Returns the sound-effects volume slider value.
+     *
+     * @return SFX volume in {@code [0, 1]}
+     */
     public float getSfx()    { return sfx; }
+
+    /**
+     * Returns whether all game audio is currently muted.
+     *
+     * @return {@code true} if muted
+     */
     public boolean isMuted() { return muted; }
 
+    /**
+     * Sets the master volume (clamped to {@code [0, 1]}) and updates the active music track.
+     *
+     * @param value new master volume
+     */
     public void setMaster(float value) {
         master = MathUtils.clamp(value, 0f, 1f);
         applyMusicVolume();
     }
 
+    /**
+     * Sets the music volume (clamped to {@code [0, 1]}) and updates the active music track.
+     *
+     * @param value new music volume
+     */
     public void setMusic(float value) {
         music = MathUtils.clamp(value, 0f, 1f);
         applyMusicVolume();
     }
 
+    /**
+     * Sets the sound-effects volume (clamped to {@code [0, 1]}).
+     *
+     * @param value new SFX volume
+     */
     public void setSfx(float value) {
         sfx = MathUtils.clamp(value, 0f, 1f);
     }
 
+    /**
+     * Enables or disables global audio mute and immediately updates the active music track.
+     *
+     * @param value {@code true} to mute all audio, {@code false} to unmute
+     */
     public void setMuted(boolean value) {
         muted = value;
         applyMusicVolume();

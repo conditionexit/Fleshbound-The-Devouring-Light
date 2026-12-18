@@ -3,9 +3,9 @@ package entities;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.OrthographicCamera;
 import com.badlogic.gdx.graphics.Texture;
-import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
-import com.badlogic.gdx.graphics.g2d.GlyphLayout;
+import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.utils.Align;
 
 /**
  * Draws the hearts and the key icon in the top-left corner.
@@ -18,8 +18,15 @@ public class Hud {
     private final Texture heartTex;
     private final Texture keyTex; // owned by GameScreen, so we do not dispose it here
     private final BitmapFont font = new BitmapFont();
-    private final GlyphLayout layout = new GlyphLayout();
 
+    /**
+     * Creates the HUD camera, loads the heart icon texture, and stores a
+     * shared reference to the key texture.
+     *
+     * @param viewW      HUD virtual viewport width in pixels
+     * @param viewH      HUD virtual viewport height in pixels
+     * @param keyTexture shared key texture owned by {@link GameScreen}
+     */
     public Hud(float viewW, float viewH, Texture keyTexture) {
         cam.setToOrtho(false, viewW, viewH); // (0,0) is the bottom-left of the screen
         heartTex = new Texture("heart.png");
@@ -27,7 +34,17 @@ public class Hud {
         keyTex = keyTexture;
     }
 
-    /** Draws one heart per life (lost lives are faded) and the key if we have it. */
+    /**
+     * Draws player lives, the collected key icon, the current level label, and
+     * the formatted run timer on screen.
+     *
+     * @param batch     sprite batch used for drawing (started and ended by this method)
+     * @param lives     current number of remaining lives
+     * @param maxLives  maximum possible number of lives
+     * @param hasKey    {@code true} if the player has collected the level key
+     * @param levelText level counter text (for example {@code "1/3"})
+     * @param timeText  formatted speedrun timer text
+     */
     public void draw(SpriteBatch batch, int lives, int maxLives, boolean hasKey, String levelText, String timeText) {
         batch.setProjectionMatrix(cam.combined);
         batch.begin();
@@ -43,26 +60,29 @@ public class Hud {
 
         // Level indicator, right-aligned in the top-right corner
         font.setColor(Color.WHITE);
-        layout.setText(font, levelText);
-        font.draw(batch, layout,
-            cam.viewportWidth - PAD - layout.width,
-            cam.viewportHeight - PAD);
-
+        drawRight(batch, levelText, cam.viewportHeight - PAD);
 
         // Run timer, right-aligned under the level indicator
-        layout.setText(font, timeText);
-        font.draw(batch, layout,
-            cam.viewportWidth - PAD - layout.width,
-            cam.viewportHeight - PAD - 20);
-
+        drawRight(batch, timeText, cam.viewportHeight - PAD - 20);
 
         batch.setColor(Color.WHITE);
         batch.end();
     }
 
+    /**
+     * Draws a right-aligned text string inside the HUD viewport.
+     *
+     * @param batch active sprite batch
+     * @param text  string to draw
+     * @param y     baseline y-coordinate in HUD pixels
+     */
+    private void drawRight(SpriteBatch batch, String text, float y) {
+        font.draw(batch, text, 0, y, cam.viewportWidth - PAD, Align.right, false);
+    }
+
+    /** Frees the HUD font and heart icon texture from GPU memory. */
     public void dispose() {
         font.dispose();
         heartTex.dispose();
     }
-
 }

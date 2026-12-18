@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- The sheet uses 208 x 434 cells with a 10-pixel outer margin. -->
+<!-- The sheet uses 104 x 217 cells with a 5-pixel outer margin. -->
 <!-- Rows: down, left, right, up. Four pictures per row, 120 ms per picture.
      Java selects animation definitions 3, 7, 11 and 15 using local tile IDs.
      These frame sizes describe the source image; Java W and H set display size. -->
-<tileset version="1.10" tiledversion="1.12.2" name="chirurgeons" tilewidth="208" tileheight="434" margin="10" tilecount="16" columns="4">
- <image source="chirurgeons_walk.png" width="887" height="1774"/>
+<tileset version="1.10" tiledversion="1.12.2" name="chirurgeons" tilewidth="104" tileheight="217" margin="5" tilecount="16" columns="4">
+ <image source="chirurgeons_walk.png" width="444" height="887"/>
  <!-- Down: play the following four frames in order, then repeat. -->
  <tile id="3">
   <animation>

@@ -31,12 +31,14 @@ public final class GameOverScreen extends UiScreen {
         addButton("RETURN TO MENU", () -> game.showMenu());
     }
 
+    /** Loads and plays the death sound effect when this screen becomes active. */
     @Override
     public void show() {
-        deathSound = Gdx.audio.newSound(Gdx.files.internal("Sounds/DeathSound.wav"));
+        deathSound = Gdx.audio.newSound(Gdx.files.internal("Sounds/DeathSound.ogg"));
         deathSound.play(game.audio().sfxVolume() * 0.8f);
     }
 
+    /** Frees the death sound effect and underlying UI rendering resources. */
     @Override
     public void dispose() {
         if (deathSound != null) deathSound.dispose();

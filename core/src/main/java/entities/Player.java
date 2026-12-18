@@ -3,19 +3,27 @@ package entities;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
 import com.badlogic.gdx.audio.Sound;
+import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.Animation;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
+import com.badlogic.gdx.math.Rectangle;
 import com.badlogic.gdx.math.Vector2;
+import com.badlogic.gdx.utils.Array;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * The character the player controls with W, A, S, D or the arrow keys.
  * Holding Shift makes it sprint.
  * It walks, plays footstep sounds, has lives and blinks after getting hit.
  */
-public class Player extends GameObject{
-    // Size of the picture on screen, in pixels.
-    public static final float W = 32f, H = 66f;
+public class Player extends GameObject {
+    /** Width of the player sprite on screen, in pixels. */
+    public static final float W = 32f;
+    /** Height of the player sprite on screen, in pixels. */
+    public static final float H = 66f;
     static final float SPEED = 250f; // pixels per second
     static final float SPRINT_MULTIPLIER = 1.5f; // how much faster we go while Shift is held
 
@@ -24,11 +32,12 @@ public class Player extends GameObject{
     static final float HITBOX_OFFSET_X = 6f, HITBOX_WIDTH = 20f;
     static final float HITBOX_OFFSET_Y = 6f, HITBOX_HEIGHT = 14f;
 
+    /** Starting and maximum number of player lives. */
     public static final int MAX_LIVES = 6;
 
-    private static final float BOOST_MULTIPLIER=1.8f;
-    public static final float BOOST_DURATION=5f;
-    private float boostTimeLeft=0f;
+    private static final float BOOST_MULTIPLIER = 1.8f;
+    private static final float BOOST_DURATION = 5f;
+    private float boostTimeLeft = 0f;
 
     private final Maze maze;
 
@@ -36,32 +45,56 @@ public class Player extends GameObject{
     private float hitCooldown = 0f; // seconds left where enemies cannot hurt us
 
     // One walking animation per direction: 0 down, 1 left, 2 right, 3 up.
-    // Java does not allow "new Animation<TextureRegion>[4]", so we make a plain
-    // array and hide the warning.
-    @SuppressWarnings("unchecked")
-    private final Animation<TextureRegion>[] walk = new Animation[4];
+    private final Texture walkSheet;
+    private final List<Animation<TextureRegion>> walk;
     private int dir = 0;          // which direction we are facing
     private float stateTime;      // how long we have been walking, picks the animation frame
     private boolean moving;
 
     private final Sound stepSound;
-    private long stepId = -1;     // id of the playing footstep loop, needed to stop it
-    private boolean stepPlaying = false;
+    private long stepId = -1;     // id of the playing footstep loop (-1 when stopped)
     private float sfxVolume = 1f; // from the settings, 0 to 1
 
+    /**
+     * Creates the player, loads the walk sprite sheet and footstep SFX, and
+     * places the player at the level's spawn point.
+     *
+     * @param maze active level maze used for spawn position and wall collision
+     */
     public Player(Maze maze) {
         super(0f, 0f, W, H);
         this.maze = maze;
 
-        // The animated tiles 3, 7, 11 and 15 in rekindled.tsx are the four walking animations.
-        walk[0] = maze.animation("rekindled", 3);    // down
-        walk[1] = maze.animation("rekindled", 7);    // left
-        walk[2] = maze.animation("rekindled", 11);   // right
-        walk[3] = maze.animation("rekindled", 15);   // up
+        // Rows in rekindled_walk.png are down, left, right, up (4 frames of 111x222 each).
+        walkSheet = new Texture("rekindled_walk.png");
+        walkSheet.setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest);
+        walk = loadWalkAnimations(walkSheet, 111, 222, 0);
 
-        stepSound = Gdx.audio.newSound(Gdx.files.internal("Sounds/StepSound.wav"));
+        stepSound = Gdx.audio.newSound(Gdx.files.internal("Sounds/StepSound.ogg"));
 
         respawn();
+    }
+
+    /**
+     * Slices a 4x4 walk sprite sheet (rows: down, left, right, up) into four
+     * looping libGDX animations.
+     *
+     * @param sheet  sprite sheet texture
+     * @param frameW width of one frame in pixels
+     * @param frameH height of one frame in pixels
+     * @param margin outer pixel margin before the first frame
+     * @return list of 4 directional animations ordered down, left, right, up
+     */
+    static List<Animation<TextureRegion>> loadWalkAnimations(Texture sheet, int frameW, int frameH, int margin) {
+        List<Animation<TextureRegion>> animations = new ArrayList<>();
+        for (int row = 0; row < 4; row++) {
+            Array<TextureRegion> frames = new Array<>();
+            for (int col = 0; col < 4; col++) {
+                frames.add(new TextureRegion(sheet, margin + col * frameW, margin + row * frameH, frameW, frameH));
+            }
+            animations.add(new Animation<>(0.12f, frames, Animation.PlayMode.LOOP));
+        }
+        return animations;
     }
 
     /** Moves the player to the spawn point of the map. */
@@ -79,7 +112,7 @@ public class Player extends GameObject{
      */
     public void update(float dt) {
         hitCooldown = Math.max(0f, hitCooldown - dt);
-        boostTimeLeft = Math.max(0f,boostTimeLeft -dt);
+        boostTimeLeft = Math.max(0f, boostTimeLeft - dt);
 
         boolean up = Gdx.input.isKeyPressed(Input.Keys.W) || Gdx.input.isKeyPressed(Input.Keys.UP);
         boolean down = Gdx.input.isKeyPressed(Input.Keys.S) || Gdx.input.isKeyPressed(Input.Keys.DOWN);
@@ -122,22 +155,33 @@ public class Player extends GameObject{
 
     /** Starts the footstep loop when we start walking and stops it when we stop. */
     private void updateStepSound() {
-        if (moving && !stepPlaying) {
+        if (moving && stepId == -1) {
             stepId = stepSound.loop(0.14f * sfxVolume);
-            stepPlaying = true;
-        } else if (!moving && stepPlaying) {
+        } else if (!moving && stepId != -1) {
             stepSound.stop(stepId);
-            stepPlaying = false;
+            stepId = -1;
         }
     }
 
+    /**
+     * Restores the player's position and remaining lives from saved progress.
+     *
+     * @param x     saved bottom-left x-coordinate in world pixels
+     * @param y     saved bottom-left y-coordinate in world pixels
+     * @param lives saved life count
+     */
     void restore(float x, float y, int lives) {
         this.x = x;
         this.y = y;
         this.lives = lives;
     }
 
-    /** Draws the shadow and the current animation frame. Blinks after getting hit. */
+    /**
+     * Draws the player's drop shadow and current walk frame, applying blink
+     * transparency during invulnerability and a cyan tint while speed-boosted.
+     *
+     * @param batch active sprite batch
+     */
     public void draw(SpriteBatch batch) {
         Shadow.draw(batch, x + W / 2f, y + HITBOX_OFFSET_Y + 2f, 26f, 10f);
 
@@ -145,84 +189,140 @@ public class Player extends GameObject{
         boolean blinking = hitCooldown > 0 && (int) (hitCooldown / 0.15f) % 2 == 0;
         if (blinking) {
             batch.setColor(1f, 1f, 1f, 0.35f); // 35% visible
-        }
-        else if (isSpeedBoosted()) {
+        } else if (isSpeedBoosted()) {
             batch.setColor(0.6f, 1f, 1f, 1f);
         }
 
-        batch.draw(walk[dir].getKeyFrame(stateTime), x, y, W, H);
+        batch.draw(walk.get(dir).getKeyFrame(stateTime), x, y, W, H);
 
         batch.setColor(1f, 1f, 1f, 1f); // back to normal so other things are not see-through
     }
 
     /**
-     * The tile row the feet are in. GameScreen uses it to draw the player
-     * in front of or behind walls.
+     * Returns the bottom-left x-coordinate of the player's feet hitbox.
+     *
+     * @return feet hitbox x-coordinate in world pixels
+     */
+    public float feetX() { return x + HITBOX_OFFSET_X; }
+
+    /**
+     * Returns the bottom-left y-coordinate of the player's feet hitbox.
+     *
+     * @return feet hitbox y-coordinate in world pixels
+     */
+    public float feetY() { return y + HITBOX_OFFSET_Y; }
+
+    /**
+     * Returns the tile row containing the player's feet, used by
+     * {@link GameScreen} to depth-sort the player against walls.
+     *
+     * @return 0-based tile row index
      */
     public int feetRow() {
-        return (int) ((y + HITBOX_OFFSET_Y) / maze.tileHeight());
+        return (int) (feetY() / maze.tileHeight());
     }
 
-    /** Returns true if the player's feet hitbox would not touch a wall at (px, py). */
+    /**
+     * Checks whether the player's feet hitbox overlaps another game object.
+     *
+     * @param other object to test against
+     * @return {@code true} if the feet hitbox intersects {@code other}
+     */
+    public boolean hitsFeet(GameObject other) {
+        return other.overlaps(feetX(), feetY(), HITBOX_WIDTH, HITBOX_HEIGHT);
+    }
+
+    /**
+     * Checks whether the player's feet hitbox overlaps the given rectangle.
+     *
+     * @param rect world-space rectangle to test against
+     * @return {@code true} if the feet hitbox intersects {@code rect}
+     */
+    public boolean hitsFeet(Rectangle rect) {
+        return feetX() < rect.x + rect.width && feetX() + HITBOX_WIDTH > rect.x
+            && feetY() < rect.y + rect.height && feetY() + HITBOX_HEIGHT > rect.y;
+    }
+
+    /**
+     * Checks whether the player's feet hitbox would be clear of walls at {@code (px, py)}.
+     *
+     * @param px candidate sprite bottom-left x-coordinate
+     * @param py candidate sprite bottom-left y-coordinate
+     * @return {@code true} if no wall overlaps the feet hitbox there
+     */
     private boolean free(float px, float py) {
         return maze.isAreaFree(px + HITBOX_OFFSET_X, py + HITBOX_OFFSET_Y, HITBOX_WIDTH, HITBOX_HEIGHT);
     }
 
-    /** Loses a life from an enemy, then cannot be hit again for 2 seconds. */
-    public void takeDamage() {
-        if (hitCooldown > 0) return;
+    /**
+     * Deducts one life and starts a 2-second invulnerability cooldown unless the
+     * player is already invulnerable.
+     *
+     * @return {@code true} if damage was applied, {@code false} if ignored due to cooldown
+     */
+    public boolean takeDamage() {
+        if (hitCooldown > 0) return false;
         lives--;
         hitCooldown = 2f;
+        return true;
     }
 
-//    /** Loses a life from a trap. The trap itself makes sure it only hits once. */
-//    void takeTrapHit() {
-//        lives--;
-//        hitCooldown = 2f; // starts blinking when player is hit by the trap
-//    }
-
-    /** Changes the footstep volume, even if the sound is already playing. */
+    /**
+     * Updates the footstep SFX volume, including any currently looping step sound.
+     *
+     * @param volume effective SFX volume in {@code [0, 1]}
+     */
     void setSfxVolume(float volume) {
         sfxVolume = volume;
-        if (stepPlaying) stepSound.setVolume(stepId, 0.14f * sfxVolume);
+        if (stepId != -1) stepSound.setVolume(stepId, 0.14f * sfxVolume);
     }
 
-    /** Stops the footstep sound, for example when the game is paused. */
+    /** Stops the looping footstep sound (for example when pausing or leaving the level). */
     void stopFootsteps() {
         moving = false;
         updateStepSound();
     }
 
-    /** Gives back one life, but never more than MAX_LIVES. */
+    /** Restores one life, capped at {@link #MAX_LIVES}. */
     public void heal() {
         lives = Math.min(lives + 1, MAX_LIVES);
     }
 
+    /** Activates or refreshes the temporary speed-boost effect for 5 seconds. */
     public void applySpeedBoost() {
         boostTimeLeft = BOOST_DURATION;
     }
+
+    /**
+     * Returns whether the temporary speed-boost effect is currently active.
+     *
+     * @return {@code true} while speed-boost time remains
+     */
     public boolean isSpeedBoosted() {
         return boostTimeLeft > 0f;
     }
 
+    /**
+     * Returns whether the player has lost all lives.
+     *
+     * @return {@code true} if {@code lives <= 0}
+     */
     public boolean isDead() {
         return lives <= 0;
     }
 
+    /**
+     * Returns the player's current remaining life count.
+     *
+     * @return remaining lives (0 to {@link #MAX_LIVES})
+     */
     public int getLives() {
         return lives;
     }
 
-    /** Full lives, no blinking, back to the spawn point. Used when the level restarts. */
-    public void reset() {
-        boostTimeLeft = 0f;
-        lives = MAX_LIVES;
-        hitCooldown = 0f;
-        respawn();
-    }
-
-    /** Frees the footstep sound. The pictures belong to the maze, not to the player. */
+    /** Frees the player walk sprite sheet and footstep sound from native memory. */
     public void dispose() {
+        walkSheet.dispose();
         stepSound.dispose();
     }
 }

@@ -10,7 +10,6 @@ import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.math.MathUtils;
-import com.badlogic.gdx.math.Rectangle;
 import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.utils.Array;
 import com.badlogic.gdx.utils.viewport.FitViewport;
@@ -34,18 +33,17 @@ public class GameScreen extends ScreenAdapter {
     Array<Enemy> enemies = new Array<>();
     Hud hud;
     private TrapRenderer trapRenderer;
+    private Texture enemySheet;
     private Texture sawTexture;
 
-    Key key;
+    Item key;
     Texture keyTexture;
-    Potion potion;
+    Item potion;
     Texture potionTexture;
-    SpeedBoost speedBoost;
+    Item speedBoost;
     Texture speedBoostTexture;
     private Texture arrowTexture;
     private TextureRegion arrowRegion;
-
-    private final Rectangle playerBounds = new Rectangle();
 
     private Sound chirgeonAttackSound;
     private Sound healthPotionSound;
@@ -62,10 +60,31 @@ public class GameScreen extends ScreenAdapter {
     private final int level;
     private boolean finished;
 
+    /**
+     * Creates a gameplay screen for a specific level. Resources and entities are
+     * loaded lazily in {@link #show()}.
+     *
+     * @param game      main game controller used for screen transitions, audio, and saves
+     * @param levelFile map file name inside {@code assets/}
+     * @param level     0-based level index in {@link LevelRegistry}
+     */
     public GameScreen(Main game, String levelFile, int level) {
         this.game = game;
         this.levelFile = levelFile;
         this.level = level;
+    }
+
+    /**
+     * Loads a texture from {@code assets/} with nearest-neighbor filtering to
+     * keep pixel art crisp.
+     *
+     * @param path relative texture path inside {@code assets/}
+     * @return loaded {@link Texture}
+     */
+    private static Texture loadPixelTexture(String path) {
+        Texture tex = new Texture(path);
+        tex.setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest);
+        return tex;
     }
 
     /**
@@ -78,6 +97,7 @@ public class GameScreen extends ScreenAdapter {
         // libGDX calls show() every time setScreen() switches back to this screen.
         // Returning early prevents reloading the map and duplicating enemies on resume.
         if (initialized) {
+            if (player != null) player.setSfxVolume(game.audio().sfxVolume());
             return;
         }
         initialized = true;
@@ -91,39 +111,36 @@ public class GameScreen extends ScreenAdapter {
 
         player = new Player(maze);
         player.setSfxVolume(game.audio().sfxVolume());
-        chirgeonAttackSound = Gdx.audio.newSound(Gdx.files.internal("Sounds/ChirgeonAttacking.wav"));
-        healthPotionSound = Gdx.audio.newSound(Gdx.files.internal("Sounds/HealthPotion.wav"));
-        keyCollectSound = Gdx.audio.newSound(Gdx.files.internal("Sounds/KeyCollect.wav"));
-        trapDamageSound = Gdx.audio.newSound(Gdx.files.internal("Sounds/TrapDamage.wav"));
+        chirgeonAttackSound = Gdx.audio.newSound(Gdx.files.internal("Sounds/ChirgeonAttacking.ogg"));
+        healthPotionSound = Gdx.audio.newSound(Gdx.files.internal("Sounds/HealthPotion.ogg"));
+        keyCollectSound = Gdx.audio.newSound(Gdx.files.internal("Sounds/KeyCollect.ogg"));
+        trapDamageSound = Gdx.audio.newSound(Gdx.files.internal("Sounds/TrapDamage.ogg"));
         trapRenderer = new TrapRenderer();
+        enemySheet = loadPixelTexture("chirurgeons_walk.png");
         sawTexture = new Texture("saw.png");
 
         if (maze.exitArea != null) {
-            arrowTexture = new Texture("arrow.png");
-            arrowTexture.setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest);
+            arrowTexture = loadPixelTexture("arrow.png");
             arrowRegion = new TextureRegion(arrowTexture);
         }
 
         if (maze.keySpawn != null) {
-            key = new Key(maze.keySpawn.x, maze.keySpawn.y);
+            key = new Item(maze.keySpawn.x, maze.keySpawn.y);
         }
-        keyTexture = new Texture("key.png"); // always loaded, the HUD also uses it
-        keyTexture.setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest);
+        keyTexture = loadPixelTexture("key.png"); // always loaded, the HUD also uses it
 
         if (maze.potionSpawn != null) {
-            potion = new Potion(maze.potionSpawn.x, maze.potionSpawn.y);
-            potionTexture = new Texture("potions/health potion 64 x 64.png");
-            potionTexture.setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest);
+            potion = new Item(maze.potionSpawn.x, maze.potionSpawn.y);
+            potionTexture = loadPixelTexture("potions/health potion 64 x 64.png");
         }
         if (maze.speedBoostSpawn != null) {
-            speedBoost = new SpeedBoost(maze.speedBoostSpawn.x, maze.speedBoostSpawn.y);
-            speedBoostTexture = new Texture("potions/speed boost 64 x 64.png");
-            speedBoostTexture.setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest);
+            speedBoost = new Item(maze.speedBoostSpawn.x, maze.speedBoostSpawn.y);
+            speedBoostTexture = loadPixelTexture("potions/speed boost 64 x 64.png");
         }
 
         // Enemy spawn points are the center of the enemy, but we store the bottom-left corner.
         for (Vector2 s : maze.enemySpawns) {
-            enemies.add(new Enemy(s.x - Enemy.W / 2, s.y - Enemy.H / 2, maze));
+            enemies.add(new Enemy(s.x - Enemy.W / 2, s.y - Enemy.H / 2, maze, enemySheet));
         }
 
         hud = new Hud(640, 500, keyTexture);
@@ -131,24 +148,36 @@ public class GameScreen extends ScreenAdapter {
         if (game.save().hasProgress(level)) {
             player.restore(game.save().savedX(), game.save().savedY(), game.save().savedLives());
             if (key != null && game.save().savedKey()) key.collect();
-            if (potion != null && game.save().savedPotion()) potion.consume();
+            if (potion != null && game.save().savedPotion()) potion.collect();
         }
     }
 
+    /** Persists the run timer and current mid-level player state to disk if the level is still active. */
     private void saveProgress() {
         game.persistRun();
         if (finished || player == null) return;
         game.save().saveProgress(level, player.x, player.y, player.getLives(),
             key != null && key.isCollected(),
-            potion != null && potion.isConsumed());
+            potion != null && potion.isCollected());
     }
 
+    /**
+     * Updates the game viewport when the window size changes.
+     *
+     * @param w new window width in pixels
+     * @param h new window height in pixels
+     */
     @Override
     public void resize(int w, int h) {
         viewport.update(w, h);
     }
 
-    /** Called every frame: updates the game, then draws it. */
+    /**
+     * Called every frame: handles pause input, updates gameplay, and renders the
+     * maze, entities, and HUD.
+     *
+     * @param delta elapsed time since the last frame, in seconds
+     */
     @Override
     public void render(float delta) {
         // Clear the screen to black.
@@ -173,8 +202,7 @@ public class GameScreen extends ScreenAdapter {
         updateCamera();
         maze.renderGround(camera);
         renderWorld();
-        drawGateArrow();
-        String levelText = (level+1) + "/" + LevelRegistry.count();
+        String levelText = (level + 1) + "/" + LevelRegistry.count();
         hud.draw(batch, player.getLives(), Player.MAX_LIVES,
             key != null && key.isCollected(), levelText,
             RunTimer.format(game.runTimer().elapsed()));
@@ -194,15 +222,9 @@ public class GameScreen extends ScreenAdapter {
 
         int feetRow = player.feetRow();
         for (int row = maze.rows() - 1; row >= 0; row--) {
-            if (key != null && !key.isCollected() && (int) (key.getY() / maze.tileHeight()) == row) {
-                batch.draw(keyTexture, key.getX() - 12, key.getY() - 12, 24, 24);
-            }
-            if (potion != null && !potion.isConsumed() && (int) (potion.getY() / maze.tileHeight()) == row) {
-                batch.draw(potionTexture, potion.getX() - 12, potion.getY() - 12, 24, 24);
-            }
-            if (speedBoost != null && !speedBoost.isConsumed() && (int) (speedBoost.getY() / maze.tileHeight()) == row) {
-                batch.draw(speedBoostTexture, speedBoost.getX() - 12, speedBoost.getY() - 12, 24, 24);
-            }
+            drawItemOnRow(key, keyTexture, row);
+            drawItemOnRow(potion, potionTexture, row);
+            drawItemOnRow(speedBoost, speedBoostTexture, row);
             for (Enemy e : enemies) {
                 if (e.row(maze.tileHeight()) == row) e.draw(batch);
             }
@@ -210,7 +232,21 @@ public class GameScreen extends ScreenAdapter {
             maze.drawRow(batch, row);
         }
 
+        drawGateArrow();
         batch.end();
+    }
+
+    /**
+     * Draws an uncollected item if its center tile row matches {@code row}.
+     *
+     * @param item    pickup to draw (may be {@code null})
+     * @param texture sprite texture for the item
+     * @param row     tile row currently being rendered
+     */
+    private void drawItemOnRow(Item item, Texture texture, int row) {
+        if (item != null && !item.isCollected() && (int) (item.centerY() / maze.tileHeight()) == row) {
+            batch.draw(texture, item.getX(), item.getY(), item.getWidth(), item.getHeight());
+        }
     }
 
     /** Draws a small arrow above the player that points to the exit. */
@@ -226,26 +262,29 @@ public class GameScreen extends ScreenAdapter {
         float rotation = angle - 90f; // arrow.png points up, which is already 90 degrees
         float size = 18f;
 
-        batch.setProjectionMatrix(camera.combined);
-        batch.begin();
         batch.setColor(1f, 1f, 1f, 0.7f);
         // x, y, rotation center (bottom middle), width, height, scale x, scale y, rotation
         batch.draw(arrowRegion,
             playerX - size / 2f, player.y + Player.H + 2f,
             size / 2f, 0f, size, size, 1f, 1f, rotation);
         batch.setColor(1f, 1f, 1f, 1f);
-        batch.end();
     }
 
-    /** One step of the game logic. */
+    /**
+     * Advances game logic by one frame: run timer, player, enemies, traps, saws,
+     * item pickups, death check, and exit check.
+     *
+     * @param dt elapsed time since the last frame, in seconds
+     */
     private void updateGame(float dt) {
         game.runTimer().update(dt);
         player.update(dt);
         updateEnemies(dt);
         updateTraps(dt);
         for (Saw s : maze.saws) {
-            if (s.overlaps(player.x + Player.HITBOX_OFFSET_X, player.y + Player.HITBOX_OFFSET_Y,
-                Player.HITBOX_WIDTH, Player.HITBOX_HEIGHT)) player.takeDamage();
+            if (player.hitsFeet(s) && player.takeDamage()) {
+                trapDamageSound.play(game.audio().sfxVolume() * 0.8f);
+            }
         }
         collectItems();
 
@@ -259,42 +298,37 @@ public class GameScreen extends ScreenAdapter {
         checkExit();
     }
 
+    /**
+     * Updates all enemies and applies contact damage (with attack SFX) when an
+     * enemy gets within attack range of the player.
+     *
+     * @param dt elapsed time since the last frame, in seconds
+     */
     private void updateEnemies(float dt) {
         for (Enemy enemy : enemies) {
             enemy.update(dt, player.x, player.y, player.isSpeedBoosted());
-            if (enemy.distanceTo(player.x, player.y) < 24f) {
-                int livesBefore = player.getLives();
-                player.takeDamage();
-                if (player.getLives() < livesBefore) {
-                    chirgeonAttackSound.play(game.audio().sfxVolume() * 0.8f);
-                }
+            if (enemy.distanceTo(player.x, player.y) < 24f && player.takeDamage()) {
+                chirgeonAttackSound.play(game.audio().sfxVolume() * 0.8f);
             }
         }
     }
 
+    /**
+     * Updates all spike traps and applies damage (with trap SFX) if an active
+     * trap hits the player.
+     *
+     * @param dt elapsed time since the last frame, in seconds
+     */
     private void updateTraps(float dt) {
-        float feetX = player.x + Player.HITBOX_OFFSET_X;
-        float feetY = player.y + Player.HITBOX_OFFSET_Y;
+        float feetX = player.feetX();
+        float feetY = player.feetY();
         for (Trap trap : maze.traps) {
             boolean hit = trap.update(dt, feetX, feetY,
                 Player.HITBOX_WIDTH, Player.HITBOX_HEIGHT, !player.isDead());
-            if (hit) {
-                int livesBefore = player.getLives();
-                player.takeDamage(); // traps use the same damage property as enemies
-                if (player.getLives() < livesBefore) {
-                    trapDamageSound.play(game.audio().sfxVolume() * 0.8f);
-                }
+            if (hit && player.takeDamage()) { // traps use the same damage property as enemies
+                trapDamageSound.play(game.audio().sfxVolume() * 0.8f);
             }
         }
-    }
-
-    /** After dying: player back to spawn with full lives, key and potion back, traps reset. */
-    private void restartLevel() {
-        player.reset();
-        if (key != null) key.drop();
-        if (potion != null) potion.drop();
-        if (speedBoost != null) speedBoost.drop();
-        for (Trap trap : maze.traps) trap.reset();
     }
 
     /** libGDX calls this when the window is minimized. */
@@ -305,11 +339,17 @@ public class GameScreen extends ScreenAdapter {
         if (player != null) player.stopFootsteps();
     }
 
+    /** Clears the minimized pause flag when the window regains focus. */
     @Override
     public void resume() {
         paused = false;
     }
 
+    /**
+     * Returns the 0-based level index currently loaded by this screen.
+     *
+     * @return level index in {@link LevelRegistry}
+     */
     public int level() { return level; }
 
     /** Called when we leave this screen. */
@@ -329,25 +369,32 @@ public class GameScreen extends ScreenAdapter {
         camera.update();
     }
 
+    /** Checks proximity to key, health potion, and speed boost pickups and applies their effects. */
     private void collectItems() {
-        if (key != null && !key.isCollected() && isNearPlayer(key.getX(), key.getY())) {
+        if (key != null && !key.isCollected() && isNearPlayer(key.centerX(), key.centerY())) {
             key.collect();
             keyCollectSound.play(game.audio().sfxVolume() * 0.95f);
         }
         // The potion is only used if the player is missing at least one life.
-        if (potion != null && !potion.isConsumed() && isNearPlayer(potion.getX(), potion.getY())
+        if (potion != null && !potion.isCollected() && isNearPlayer(potion.centerX(), potion.centerY())
             && player.getLives() < Player.MAX_LIVES) {
-            potion.consume();
+            potion.collect();
             player.heal();
             healthPotionSound.play(game.audio().sfxVolume() * 0.9f);
         }
-        if (speedBoost != null && !speedBoost.isConsumed() && isNearPlayer(speedBoost.getX(), speedBoost.getY())) {
-            speedBoost.consume();
+        if (speedBoost != null && !speedBoost.isCollected() && isNearPlayer(speedBoost.centerX(), speedBoost.centerY())) {
+            speedBoost.collect();
             player.applySpeedBoost();
         }
     }
 
-    /** True if the point is less than 24 pixels from the middle of the player. */
+    /**
+     * Checks whether the given point is within 24 pixels of the player's center.
+     *
+     * @param x point x-coordinate in world pixels
+     * @param y point y-coordinate in world pixels
+     * @return {@code true} if the point is within pickup distance of the player
+     */
     private boolean isNearPlayer(float x, float y) {
         float dx = player.x + Player.W / 2 - x;
         float dy = player.y + Player.H / 2 - y;
@@ -359,14 +406,7 @@ public class GameScreen extends ScreenAdapter {
         if (key == null || !key.isCollected()) return;
         if (maze.exitArea == null) return;
 
-        playerBounds.set(
-            player.x + Player.HITBOX_OFFSET_X,
-            player.y + Player.HITBOX_OFFSET_Y,
-            Player.HITBOX_WIDTH,
-            Player.HITBOX_HEIGHT
-        );
-
-        if (maze.exitArea.overlaps(playerBounds)) {
+        if (player.hitsFeet(maze.exitArea)) {
             finished = true;
             game.save().completeLevel(game.currentLevel());
             game.nextLevel();
@@ -386,6 +426,7 @@ public class GameScreen extends ScreenAdapter {
         if (arrowTexture != null) arrowTexture.dispose();
         if (hud != null) hud.dispose();
         if (trapRenderer != null) trapRenderer.dispose();
+        if (enemySheet != null) enemySheet.dispose();
         if (sawTexture != null) sawTexture.dispose();
         if (potionTexture != null) potionTexture.dispose();
         if (speedBoostTexture != null) speedBoostTexture.dispose();
