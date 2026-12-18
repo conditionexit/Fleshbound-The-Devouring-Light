@@ -46,6 +46,7 @@ import java.util.Locale;
  */
 public class StartupHelper {
 
+	/** Utility class; do not instantiate. */
 	private StartupHelper() {}
 
 	private static final String JVM_RESTARTED_ARG = "jvmIsRestarted";
@@ -215,11 +216,23 @@ public class StartupHelper {
 		return true;
 	}
 
+	/**
+	 * Returns the platform-specific error message shown when the JRE binary cannot be found.
+	 *
+	 * @param isMac {@code true} on macOS, {@code false} on Linux
+	 * @return formatted error message template
+	 */
 	private static String getJreErrMsg(boolean isMac) {
 		if (isMac) return MAC_JRE_ERR_MSG;
 		else return LINUX_JRE_ERR_MSG;
 	}
 
+	/**
+	 * Returns the current operating system process ID.
+	 *
+	 * @param isMac {@code true} on macOS, {@code false} on Linux
+	 * @return current process ID
+	 */
 	private static long getProcessID(boolean isMac) {
 		if (isMac) return LibC.getpid();
 		else return UNISTD.getpid();

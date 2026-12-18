@@ -60,12 +60,27 @@ public class GameScreen extends ScreenAdapter {
     private final int level;
     private boolean finished;
 
+    /**
+     * Creates a gameplay screen for a specific level. Resources and entities are
+     * loaded lazily in {@link #show()}.
+     *
+     * @param game      main game controller used for screen transitions, audio, and saves
+     * @param levelFile map file name inside {@code assets/}
+     * @param level     0-based level index in {@link LevelRegistry}
+     */
     public GameScreen(Main game, String levelFile, int level) {
         this.game = game;
         this.levelFile = levelFile;
         this.level = level;
     }
 
+    /**
+     * Loads a texture from {@code assets/} with nearest-neighbor filtering to
+     * keep pixel art crisp.
+     *
+     * @param path relative texture path inside {@code assets/}
+     * @return loaded {@link Texture}
+     */
     private static Texture loadPixelTexture(String path) {
         Texture tex = new Texture(path);
         tex.setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest);
@@ -137,6 +152,7 @@ public class GameScreen extends ScreenAdapter {
         }
     }
 
+    /** Persists the run timer and current mid-level player state to disk if the level is still active. */
     private void saveProgress() {
         game.persistRun();
         if (finished || player == null) return;
@@ -145,12 +161,23 @@ public class GameScreen extends ScreenAdapter {
             potion != null && potion.isCollected());
     }
 
+    /**
+     * Updates the game viewport when the window size changes.
+     *
+     * @param w new window width in pixels
+     * @param h new window height in pixels
+     */
     @Override
     public void resize(int w, int h) {
         viewport.update(w, h);
     }
 
-    /** Called every frame: updates the game, then draws it. */
+    /**
+     * Called every frame: handles pause input, updates gameplay, and renders the
+     * maze, entities, and HUD.
+     *
+     * @param delta elapsed time since the last frame, in seconds
+     */
     @Override
     public void render(float delta) {
         // Clear the screen to black.
@@ -209,6 +236,13 @@ public class GameScreen extends ScreenAdapter {
         batch.end();
     }
 
+    /**
+     * Draws an uncollected item if its center tile row matches {@code row}.
+     *
+     * @param item    pickup to draw (may be {@code null})
+     * @param texture sprite texture for the item
+     * @param row     tile row currently being rendered
+     */
     private void drawItemOnRow(Item item, Texture texture, int row) {
         if (item != null && !item.isCollected() && (int) (item.centerY() / maze.tileHeight()) == row) {
             batch.draw(texture, item.getX(), item.getY(), item.getWidth(), item.getHeight());
@@ -236,7 +270,12 @@ public class GameScreen extends ScreenAdapter {
         batch.setColor(1f, 1f, 1f, 1f);
     }
 
-    /** One step of the game logic. */
+    /**
+     * Advances game logic by one frame: run timer, player, enemies, traps, saws,
+     * item pickups, death check, and exit check.
+     *
+     * @param dt elapsed time since the last frame, in seconds
+     */
     private void updateGame(float dt) {
         game.runTimer().update(dt);
         player.update(dt);
@@ -259,6 +298,12 @@ public class GameScreen extends ScreenAdapter {
         checkExit();
     }
 
+    /**
+     * Updates all enemies and applies contact damage (with attack SFX) when an
+     * enemy gets within attack range of the player.
+     *
+     * @param dt elapsed time since the last frame, in seconds
+     */
     private void updateEnemies(float dt) {
         for (Enemy enemy : enemies) {
             enemy.update(dt, player.x, player.y, player.isSpeedBoosted());
@@ -268,6 +313,12 @@ public class GameScreen extends ScreenAdapter {
         }
     }
 
+    /**
+     * Updates all spike traps and applies damage (with trap SFX) if an active
+     * trap hits the player.
+     *
+     * @param dt elapsed time since the last frame, in seconds
+     */
     private void updateTraps(float dt) {
         float feetX = player.feetX();
         float feetY = player.feetY();
@@ -288,11 +339,17 @@ public class GameScreen extends ScreenAdapter {
         if (player != null) player.stopFootsteps();
     }
 
+    /** Clears the minimized pause flag when the window regains focus. */
     @Override
     public void resume() {
         paused = false;
     }
 
+    /**
+     * Returns the 0-based level index currently loaded by this screen.
+     *
+     * @return level index in {@link LevelRegistry}
+     */
     public int level() { return level; }
 
     /** Called when we leave this screen. */
@@ -312,6 +369,7 @@ public class GameScreen extends ScreenAdapter {
         camera.update();
     }
 
+    /** Checks proximity to key, health potion, and speed boost pickups and applies their effects. */
     private void collectItems() {
         if (key != null && !key.isCollected() && isNearPlayer(key.centerX(), key.centerY())) {
             key.collect();
@@ -330,7 +388,13 @@ public class GameScreen extends ScreenAdapter {
         }
     }
 
-    /** True if the point is less than 24 pixels from the middle of the player. */
+    /**
+     * Checks whether the given point is within 24 pixels of the player's center.
+     *
+     * @param x point x-coordinate in world pixels
+     * @param y point y-coordinate in world pixels
+     * @return {@code true} if the point is within pickup distance of the player
+     */
     private boolean isNearPlayer(float x, float y) {
         float dx = player.x + Player.W / 2 - x;
         float dy = player.y + Player.H / 2 - y;

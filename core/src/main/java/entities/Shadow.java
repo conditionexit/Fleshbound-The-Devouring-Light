@@ -11,6 +11,7 @@ import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 public final class Shadow {
     private static Texture tex; // made the first time draw() is called
 
+    /** Utility class; do not instantiate. */
     private Shadow() {
     }
 
@@ -39,14 +40,21 @@ public final class Shadow {
     }
 
     /**
-     * Draws the shadow with its center at (cx, cy).
-     * We pass a small height so the circle is squashed into an oval.
+     * Draws the soft oval shadow centered at {@code (cx, cy)}, lazily generating
+     * the texture on the first call.
+     *
+     * @param batch active sprite batch
+     * @param cx    center x-coordinate in world pixels
+     * @param cy    center y-coordinate in world pixels
+     * @param w     drawn shadow width in pixels
+     * @param h     drawn shadow height in pixels
      */
     public static void draw(SpriteBatch batch, float cx, float cy, float w, float h) {
         if (tex == null) create();
         batch.draw(tex, cx - w / 2f, cy - h / 2f, w, h);
     }
 
+    /** Disposes the shared procedural shadow texture if it has been created. */
     public static void dispose() {
         if (tex != null) {
             tex.dispose();

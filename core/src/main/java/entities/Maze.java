@@ -44,13 +44,19 @@ public class Maze {
     /** False if the map file could not be loaded. */
     private boolean loaded;
 
+    /** Player spawn point in world pixels (feet position). */
     public final Vector2 playerSpawn = new Vector2();
+    /** Enemy spawn centers in world pixels. */
     public final Array<Vector2> enemySpawns = new Array<>();
     final Array<Trap> traps = new Array<>();
     final Array<Saw> saws = new Array<>();
+    /** Key spawn center in world pixels, or {@code null} if the map has no key. */
     public Vector2 keySpawn;             // null if the map has no key
+    /** Health potion spawn center in world pixels, or {@code null} if absent. */
     public Vector2 potionSpawn;          // null if the map has no potion
+    /** Speed-boost spawn center in world pixels, or {@code null} if absent. */
     public Vector2 speedBoostSpawn;      // null if the map has no speed power-up
+    /** Exit trigger rectangle in world pixels, or {@code null} if absent. */
     public Rectangle exitArea;           // null if the map has no exit
 
     /**
@@ -115,6 +121,15 @@ public class Maze {
         }
     }
 
+    /**
+     * Parses a {@code .properties} map text while rejecting empty files,
+     * malformed lines, and duplicate keys before loading into {@link Properties}.
+     *
+     * @param text full UTF-8 contents of the {@code .properties} file
+     * @return parsed properties table
+     * @throws IOException              if {@link Properties#load(java.io.Reader)} fails
+     * @throws IllegalArgumentException if the file is empty, has a line without {@code =}, or repeats a key
+     */
     static Properties loadProperties(String text) throws IOException {
         Set<String> seen = new HashSet<>();
         for (String raw : text.split("\\r?\\n")) {
@@ -132,17 +147,41 @@ public class Maze {
         return p;
     }
 
+    /**
+     * Reads a required integer property.
+     *
+     * @param p   loaded properties table
+     * @param key property key to read
+     * @return parsed integer value
+     * @throws IllegalArgumentException if {@code key} is missing
+     * @throws NumberFormatException    if the value is not a valid integer
+     */
     private static int intOf(Properties p, String key) {
         String value = p.getProperty(key);
         if (value == null) throw new IllegalArgumentException("Missing key: " + key);
         return Integer.parseInt(value.trim());
     }
 
+    /**
+     * Reads an optional float property, defaulting to {@code 0} when absent.
+     *
+     * @param p   loaded properties table
+     * @param key property key to read
+     * @return parsed float value
+     * @throws NumberFormatException if the value is present but not a valid float
+     */
     private static float floatOf(Properties p, String key) {
         return Float.parseFloat(p.getProperty(key, "0"));
     }
 
-    /** Reads one .tsx tileset: its picture and its grid of tiles. */
+    /**
+     * Reads a {@code .tsx} tileset definition, loads its sprite sheet texture,
+     * registers all sliced tiles into {@code map}, and tracks the texture for disposal.
+     *
+     * @param source   relative path to the {@code .tsx} file in {@code assets/}
+     * @param firstGid first global tile ID assigned to this tileset
+     * @param textures list of owned textures disposed when the map is disposed
+     */
     private void loadTileset(String source, int firstGid, Array<Texture> textures) {
         FileHandle file = Gdx.files.internal(source);
         XmlReader.Element root = new XmlReader().parse(file);
@@ -173,6 +212,19 @@ public class Maze {
         map.getTileSets().addTileSet(set);
     }
 
+    /**
+     * Builds one {@link TiledMapTileLayer} from its comma-separated tile GIDs
+     * and optional flip bitmasks, validating tile count and GID references.
+     *
+     * @param p      loaded map properties
+     * @param name   layer name (for example {@code "ground"}, {@code "walls"}, {@code "decor"})
+     * @param width  map width in tiles
+     * @param height map height in tiles
+     * @param tileW  tile width in pixels
+     * @param tileH  tile height in pixels
+     * @return populated tile layer
+     * @throws IllegalArgumentException if data is missing, counts mismatch, or a GID is invalid
+     */
     private TiledMapTileLayer loadLayer(Properties p, String name, int width, int height, int tileW, int tileH) {
         TiledMapTileLayer layer = new TiledMapTileLayer(width, height, tileW, tileH);
         layer.setName(name);
@@ -206,6 +258,12 @@ public class Maze {
         return layer;
     }
 
+    /**
+     * Applies a compact 3-bit Tiled flip/diagonal bitmask to a libGDX tile cell.
+     *
+     * @param cell target tile cell to configure
+     * @param flip bitmask where bit 0 = horizontal, bit 1 = vertical, bit 2 = diagonal
+     */
     private static void applyFlip(TiledMapTileLayer.Cell cell, int flip) {
         boolean h = (flip & 1) != 0, v = (flip & 2) != 0, d = (flip & 4) != 0;
         if (!d) {
@@ -224,7 +282,14 @@ public class Maze {
         }
     }
 
-    /** Reads the player, enemies, items, traps, saws and exit. */
+    /**
+     * Reads spawn points, pickups, hazards, and exit area from the map's object
+     * entries, converting top-down Tiled coordinates to libGDX bottom-left coordinates.
+     *
+     * @param p              loaded map properties
+     * @param mapPixelHeight total map height in pixels used to flip y-coordinates
+     * @throws IllegalArgumentException if {@code object.count} is negative or {@code player_spawn}/{@code exit} is missing
+     */
     private void loadObjects(Properties p, float mapPixelHeight) {
         int count = intOf(p, "object.count");
         if (count < 0) throw new IllegalArgumentException("Invalid object.count");
@@ -255,24 +320,70 @@ public class Maze {
         if (exitArea == null) throw new IllegalArgumentException("Missing exit");
     }
 
+    /**
+     * Returns whether the map file passed validation and loaded successfully.
+     *
+     * @return {@code true} if the map is ready to play, {@code false} if loading failed
+     */
     public boolean isLoaded() {
         return loaded;
     }
 
     // ---------- size ----------
 
+    /**
+     * Returns the map width in tiles.
+     *
+     * @return number of tile columns
+     */
     public int cols()          { return walls.getWidth(); }
+
+    /**
+     * Returns the map height in tiles.
+     *
+     * @return number of tile rows
+     */
     public int rows()          { return walls.getHeight(); }
+
+    /**
+     * Returns the width of a single tile.
+     *
+     * @return tile width in pixels
+     */
     public float tileWidth()   { return walls.getTileWidth(); }
+
+    /**
+     * Returns the height of a single tile.
+     *
+     * @return tile height in pixels
+     */
     public float tileHeight()  { return walls.getTileHeight(); }
+
+    /**
+     * Returns the total width of the map in world pixels.
+     *
+     * @return map width in pixels
+     */
     public float pixelWidth()  { return cols() * tileWidth(); }
+
+    /**
+     * Returns the total height of the map in world pixels.
+     *
+     * @return map height in pixels
+     */
     public float pixelHeight() { return rows() * tileHeight(); }
 
     // ---------- collision ----------
 
     /**
-     * Returns true if the rectangle is inside the map and touches no wall tile.
-     * We only look at the tiles under the rectangle, not every pixel.
+     * Returns {@code true} if the rectangle stays inside the map bounds and
+     * touches no wall tile. Only tiles overlapping the rectangle are inspected.
+     *
+     * @param x      rectangle bottom-left x-coordinate in world pixels
+     * @param y      rectangle bottom-left y-coordinate in world pixels
+     * @param width  rectangle width in pixels
+     * @param height rectangle height in pixels
+     * @return {@code true} if the area is passable, {@code false} if blocked or out of bounds
      */
     public boolean isAreaFree(float x, float y, float width, float height) {
         // Outside the map counts as a wall.
@@ -303,22 +414,37 @@ public class Maze {
 
     // ---------- drawing ----------
 
-    /** Draws the floor. Call this before batch.begin(), because it uses its own renderer. */
+    /**
+     * Draws the ground layer using the map's tile renderer. Must be called
+     * outside {@code batch.begin()}/{@code batch.end()}.
+     *
+     * @param camera active world camera defining the visible region
+     */
     public void renderGround(OrthographicCamera camera) {
         renderer.setView(camera);
         renderer.render(groundLayers);
     }
 
     /**
-     * Draws one row of walls and decorations.
-     * GameScreen draws the map row by row so characters can stand behind walls.
+     * Draws one horizontal row of walls and decorations so characters can be
+     * depth-sorted in front of or behind walls.
+     *
+     * @param batch active sprite batch
+     * @param row   0-based tile row index from the bottom of the map
      */
     public void drawRow(SpriteBatch batch, int row) {
         drawLayerRow(batch, walls, row);
         drawLayerRow(batch, decor, row);
     }
 
-    /** Draws every tile in one row of a layer, including flipped and rotated tiles. */
+    /**
+     * Draws every non-empty tile in one row of a layer, preserving Tiled flips
+     * and 90/180/270-degree rotations.
+     *
+     * @param batch active sprite batch
+     * @param layer tile layer to draw from
+     * @param row   0-based tile row index
+     */
     private void drawLayerRow(SpriteBatch batch, TiledMapTileLayer layer, int row) {
         tileSprite.setPackedColor(batch.getPackedColor());
         for (int col = 0; col < layer.getWidth(); col++) {

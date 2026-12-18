@@ -11,6 +11,12 @@ import java.util.Date;
 public final class LeaderboardScreen extends UiScreen {
     private static final int SHOWN = 5;
 
+    /**
+     * Creates the leaderboard screen and populates up to the 5 fastest recorded
+     * full runs from {@link SaveData}.
+     *
+     * @param game the main game instance used to read saved times and return to the menu
+     */
     public LeaderboardScreen(Main game) {
         super(game, "BEST TIMES");
 

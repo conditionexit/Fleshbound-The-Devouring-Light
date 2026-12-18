@@ -3,14 +3,29 @@ package io.github.conditionexit.novacancy.lwjgl3;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3Application;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3ApplicationConfiguration;
 /** Launches the desktop (LWJGL3) application. */
-// this is where java actually begins executing, its job is to open up a windows/macos/linux window
-
 public class Lwjgl3Launcher {
+    // this is where java actually begins executing, its job is to open up a windows/macos/linux window
+
+    /** Utility launcher class; do not instantiate. */
+    private Lwjgl3Launcher() {
+    }
+
+    /**
+     * Application entry point. Restarts the JVM if needed for macOS/Windows
+     * compatibility, then starts the LWJGL3 game window.
+     *
+     * @param args command-line arguments (unused)
+     */
     public static void main(String[] args) {
         if (StartupHelper.startNewJvmIfRequired()) return; // This handles macOS support and helps on Windows.
         createApplication();
     }
 
+    /**
+     * Creates and launches the {@link Lwjgl3Application} hosting {@link entities.Main}.
+     *
+     * @return the created desktop application instance
+     */
     private static Lwjgl3Application createApplication() {
         return new Lwjgl3Application(new entities.Main(), getDefaultConfiguration());
 
@@ -22,6 +37,12 @@ public class Lwjgl3Launcher {
       */
     }
 
+    /**
+     * Builds the default LWJGL3 window configuration (title, VSync, FPS cap,
+     * initial 1280x720 window size, and window icons).
+     *
+     * @return configured {@link Lwjgl3ApplicationConfiguration} instance
+     */
     private static Lwjgl3ApplicationConfiguration getDefaultConfiguration() {
         Lwjgl3ApplicationConfiguration configuration = new Lwjgl3ApplicationConfiguration();
         configuration.setTitle("Fleshbound"); // windows title bar

@@ -16,14 +16,24 @@ public final class DisplaySettings {
 
     /** A window size, for example 1920 x 1080. */
     public static final class Mode {
-        public final int w, h;
+        /** Window width in pixels. */
+        public final int w;
+        /** Window height in pixels. */
+        public final int h;
 
+        /**
+         * Creates a windowed resolution entry.
+         *
+         * @param w window width in pixels
+         * @param h window height in pixels
+         */
         Mode(int w, int h) {
             this.w = w;
             this.h = h;
         }
     }
 
+    /** Supported windowed resolutions cycled by the settings menu. */
     public static final Mode[] MODES = {
         new Mode(800, 600),
         new Mode(1280, 720),
@@ -39,10 +49,14 @@ public final class DisplaySettings {
     private static int modeIndex = DEFAULT_MODE; // which entry of MODES we use
     private static boolean fullscreen = false;
 
+    /** Utility class; do not instantiate. */
     private DisplaySettings() {
     }
 
-    /** Reads the saved settings. Only changes the window if something was saved before. */
+    /**
+     * Reads saved display settings from libGDX Preferences and applies them to
+     * the window if values were previously saved.
+     */
     public static void load() {
         Preferences p = Gdx.app.getPreferences(PREFS);
         int i = p.getInteger("mode", DEFAULT_MODE);
@@ -51,6 +65,7 @@ public final class DisplaySettings {
         if (p.contains("mode") || p.contains("fullscreen")) apply();
     }
 
+    /** Persists the current resolution index and fullscreen flag to disk. */
     private static void save() {
         Preferences p = Gdx.app.getPreferences(PREFS);
         p.putInteger("mode", modeIndex);
@@ -58,7 +73,7 @@ public final class DisplaySettings {
         p.flush(); // flush() actually writes it to the file
     }
 
-    /** Changes the real window to match the settings. */
+    /** Applies the current fullscreen flag and windowed resolution to the active window. */
     public static void apply() {
         if (fullscreen) {
             Graphics.DisplayMode dm = Gdx.graphics.getDisplayMode(); // the monitor's own resolution
@@ -69,10 +84,27 @@ public final class DisplaySettings {
         }
     }
 
+    /**
+     * Returns whether fullscreen mode is currently enabled.
+     *
+     * @return {@code true} if fullscreen is active, {@code false} if windowed
+     */
     public static boolean isFullscreen() { return fullscreen; }
+
+    /**
+     * Returns the currently selected windowed resolution.
+     *
+     * @return the active {@link Mode} entry from {@link #MODES}
+     */
     public static Mode current()         { return MODES[modeIndex]; }
 
-    /** Uses window size number {@code index} from MODES, then applies and saves it. */
+    /**
+     * Selects window size {@code index} from {@link #MODES}, switches out of
+     * fullscreen, applies the new size to the window, and saves it to disk.
+     * Out-of-range indices are ignored.
+     *
+     * @param index 0-based index into {@link #MODES}
+     */
     public static void setMode(int index) {
         if (index < 0 || index >= MODES.length) return;
         modeIndex = index;
@@ -81,13 +113,19 @@ public final class DisplaySettings {
         save();
     }
 
+    /**
+     * Enables or disables fullscreen mode, applies the change immediately, and
+     * saves it to disk.
+     *
+     * @param on {@code true} for fullscreen, {@code false} for windowed mode
+     */
     public static void setFullscreen(boolean on) {
         fullscreen = on;
         apply();
         save();
     }
 
-    /** Goes to the next window size; after the last one it starts again from the first. */
+    /** Switches to the next resolution in {@link #MODES}, wrapping back to index 0, and saves it. */
     public static void nextMode() {
         setMode((modeIndex + 1) % MODES.length);
     }

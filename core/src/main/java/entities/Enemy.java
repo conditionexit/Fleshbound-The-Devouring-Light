@@ -17,7 +17,16 @@ import java.util.Queue;
  */
 public class Enemy extends GameObject {
     /** AI states for enemy behaviour. */
-    public enum AiState { PATROL, ATTACK, EVADE, RETREAT }
+    public enum AiState {
+        /** Pacing around the home spawn point while the player is out of range. */
+        PATROL,
+        /** Actively chasing the player inside chase range. */
+        ATTACK,
+        /** Fleeing away from a speed-boosted player inside chase range. */
+        EVADE,
+        /** Navigating back to the home spawn point after losing the player. */
+        RETREAT
+    }
 
     /** Width of the enemy sprite on screen, in pixels. */
     public static final float W = 32f;
@@ -96,15 +105,25 @@ public class Enemy extends GameObject {
         return maze.isAreaFree(px + HITBOX_OFFSET_X, py + HITBOX_OFFSET_Y, HITBOX_WIDTH, HITBOX_HEIGHT);
     }
 
-    /** Returns the enemy's current {@link AiState}. */
+    /**
+     * Returns the enemy's current {@link AiState}.
+     *
+     * @return active AI state
+     */
     public AiState getState() {
         return state;
     }
 
     /**
      * Pure state-transition rule for the enemy AI:
-     * inside {@link #CHASE_RANGE}, {@code EVADE} if the player is speed-boosted, otherwise {@code ATTACK};
-     * outside {@link #CHASE_RANGE}, {@code RETREAT} if off the patrol line, otherwise {@code PATROL}.
+     * inside {@link #CHASE_RANGE}, returns {@code EVADE} if the player is speed-boosted
+     * or {@code ATTACK} otherwise; outside {@link #CHASE_RANGE}, returns {@code RETREAT}
+     * if off the patrol line or {@code PATROL} otherwise.
+     *
+     * @param playerDistance straight-line distance to the player, in pixels
+     * @param playerBoosted  {@code true} while the player has an active speed boost
+     * @param offPatrolLine  {@code true} if the enemy has left its home patrol position
+     * @return next {@link AiState}
      */
     static AiState nextState(float playerDistance, boolean playerBoosted, boolean offPatrolLine) {
         if (playerDistance < CHASE_RANGE) {
@@ -193,6 +212,14 @@ public class Enemy extends GameObject {
         stateTime += dt;
     }
 
+    /**
+     * Moves toward {@code (tx, ty)} directly when line of sight is unobstructed,
+     * otherwise follows the next BFS tile waypoint.
+     *
+     * @param tx target x-coordinate in world pixels
+     * @param ty target y-coordinate in world pixels
+     * @param dt elapsed time since the last frame, in seconds
+     */
     private void navigate(float tx, float ty, float dt) {
         if (clearLine(tx, ty)) {
             goal = new Vector2(tx, ty);
@@ -203,6 +230,14 @@ public class Enemy extends GameObject {
         if (distance > 0) moveToward(goal.x, goal.y, distance, dt);
     }
 
+    /**
+     * Samples points every 16 pixels along the straight segment to {@code (tx, ty)}
+     * to check whether the enemy can walk straight there without hitting a wall.
+     *
+     * @param tx target x-coordinate in world pixels
+     * @param ty target y-coordinate in world pixels
+     * @return {@code true} if every sampled point is wall-free
+     */
     private boolean clearLine(float tx, float ty) {
         float dist = distanceTo(tx, ty);
         int steps = Math.max(1, (int) (dist / 16f));
@@ -213,7 +248,15 @@ public class Enemy extends GameObject {
         return true;
     }
 
-    // BFS on the tile grid: returns the first step of the shortest path to the target.
+    /**
+     * Runs breadth-first search on the tile grid and returns the world position
+     * of the first step along the shortest path toward {@code (tx, ty)} (or the
+     * closest reachable tile if blocked).
+     *
+     * @param tx target x-coordinate in world pixels
+     * @param ty target y-coordinate in world pixels
+     * @return next waypoint coordinate in world pixels
+     */
     private Vector2 bfsNextStep(float tx, float ty) {
         int cols = maze.cols();
         int rows = maze.rows();
@@ -282,6 +325,14 @@ public class Enemy extends GameObject {
         return new Vector2(stepCol * tileW, stepRow * tileH);
     }
 
+    /**
+     * Moves the enemy along {@code (dirX, dirY)} by {@code travel} pixels using
+     * wall-sliding collision.
+     *
+     * @param dirX   horizontal direction component
+     * @param dirY   vertical direction component
+     * @param travel distance to move in pixels
+     */
     private void moveBy(float dirX, float dirY, float travel) {
         Vector2 step = Movement.scaleDirection(dirX, dirY, travel);
         Vector2 next = Movement.moveWithSlide(x, y, step.x, step.y, (px, py) -> free(px, py));
@@ -304,7 +355,13 @@ public class Enemy extends GameObject {
         moveBy(targetX - x, targetY - y, travel);
     }
 
-    /** Moves the enemy directly away from {@code (targetX, targetY)} at {@link #SPEED}. */
+    /**
+     * Moves the enemy directly away from {@code (targetX, targetY)} at {@link #SPEED}.
+     *
+     * @param targetX x-coordinate to flee from
+     * @param targetY y-coordinate to flee from
+     * @param dt      elapsed time since the last frame, in seconds
+     */
     private void moveAway(float targetX, float targetY, float dt) {
         float dirX = x - targetX;
         float dirY = y - targetY;

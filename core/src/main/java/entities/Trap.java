@@ -19,6 +19,7 @@ public final class Trap extends GameObject {
     // The player triggers the trap when this many pixels away from it.
     private static final float TRIGGER_DISTANCE = 25f;
 
+    /** Lifecycle states of a spike trap. */
     private enum State { HIDDEN, RISE, OUT, FALL }
 
     private State state = State.HIDDEN;
@@ -26,19 +27,39 @@ public final class Trap extends GameObject {
     private float waitLeft;      // seconds left before the trap can fire again
     private boolean hitThisCycle;
 
+    /**
+     * Creates a spike trap covering the given world rectangle.
+     *
+     * @param x      bottom-left x-coordinate in world pixels
+     * @param y      bottom-left y-coordinate in world pixels
+     * @param width  trap width in pixels
+     * @param height trap height in pixels
+     */
     public Trap(float x, float y, float width, float height) {
         super(x, y, width, height);
     }
 
-    /** Same as {@link #overlaps(float, float, float, float)}, but counts the trap as {@code extra} pixels bigger on every side. */
+    /**
+     * Same as {@link #overlaps(float, float, float, float)}, but expands the trap
+     * bounds by {@code extra} pixels on every side.
+     *
+     * @param px    player hitbox bottom-left x-coordinate
+     * @param py    player hitbox bottom-left y-coordinate
+     * @param pw    player hitbox width
+     * @param ph    player hitbox height
+     * @param extra trigger padding added on each side, in pixels
+     * @return {@code true} if the padded rectangle overlaps the player hitbox
+     */
     private boolean overlaps(float px, float py, float pw, float ph, float extra) {
         return px < x + width + extra && px + pw > x - extra
             && py < y + height + extra && py + ph > y - extra;
     }
 
     /**
-     * Which picture of trap_spikes.png to draw: 0 to 3, where 3 is fully up.
-     * Returns -1 when the trap is hidden, so nothing is drawn.
+     * Returns which sprite frame of {@code trap_spikes.png} to draw ({@code 0..3},
+     * where {@code 3} is fully extended), or {@code -1} when hidden.
+     *
+     * @return frame index in {@code 0..3}, or {@code -1} if nothing should be drawn
      */
     int frameIndex() {
         if (state == State.HIDDEN) return -1;
@@ -93,6 +114,11 @@ public final class Trap extends GameObject {
         return hitPlayer;
     }
 
+    /**
+     * Switches the trap to {@code newState} and resets {@code stateTime} to {@code 0}.
+     *
+     * @param newState next lifecycle state
+     */
     private void changeState(State newState) {
         state = newState;
         stateTime = 0;

@@ -14,6 +14,10 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * Standalone command-line utility that converts Tiled {@code .tmx} level files
+ * in {@code assets/} into {@code .properties} files loaded by {@link Maze}.
+ */
 public class TmxToProperties {
 
     static final String DIR = "assets/";
@@ -22,6 +26,16 @@ public class TmxToProperties {
     static final long GID_MASK = 0x1FFFFFFFL;
     static final long FLIP_H = 0x80000000L, FLIP_V = 0x40000000L, FLIP_D = 0x20000000L;
 
+    /** Utility class; do not instantiate. */
+    private TmxToProperties() {
+    }
+
+    /**
+     * Converts every level listed in {@link #LEVELS} from {@code .tmx} to
+     * {@code .properties}, printing the status of each conversion to stdout/stderr.
+     *
+     * @param args command-line arguments (unused)
+     */
     public static void main(String[] args) {
         for (String level : LEVELS) {
             try {
@@ -33,6 +47,13 @@ public class TmxToProperties {
         }
     }
 
+    /**
+     * Parses a single Tiled {@code .tmx} XML file and writes the matching
+     * {@code .properties} file next to it on disk.
+     *
+     * @param in path to the input {@code .tmx} file
+     * @throws Exception if the XML cannot be parsed, tile counts mismatch, or writing fails
+     */
     static void convert(String in) throws Exception {
         String outPath = in.replace(".tmx", ".properties");
         Map<String, String> out = new LinkedHashMap<>();
@@ -120,6 +141,13 @@ public class TmxToProperties {
         }
     }
 
+    /**
+     * Copies all child {@code <property>} tags of an XML element into {@code out}.
+     *
+     * @param parent XML element that may contain {@code <property>} descendants
+     * @param prefix key prefix prepended to each property name
+     * @param out    destination map receiving the flattened key-value pairs
+     */
     static void addProperties(Element parent, String prefix, Map<String, String> out) {
         NodeList props = parent.getElementsByTagName("property");
         for (int j = 0; j < props.getLength(); j++) {
@@ -128,6 +156,13 @@ public class TmxToProperties {
         }
     }
 
+    /**
+     * Extracts Tiled's horizontal, vertical, and diagonal flip flags from a raw
+     * tile GID into a compact 3-bit integer ({@code 0..7}).
+     *
+     * @param raw unsigned 32-bit Tiled tile entry including flip flags
+     * @return bitmask where bit 0 = horizontal, bit 1 = vertical, bit 2 = diagonal
+     */
     static int flipOf(long raw) {
         int flip = 0;
         if ((raw & FLIP_H) != 0) flip += 1;
@@ -136,10 +171,25 @@ public class TmxToProperties {
         return flip;
     }
 
+    /**
+     * Returns the string value of a Tiled {@code <property>} element, reading
+     * its {@code value} attribute when present or its text content otherwise.
+     *
+     * @param pr XML {@code <property>} element
+     * @return property value string
+     */
     static String propertyValue(Element pr) {
         return pr.hasAttribute("value") ? pr.getAttribute("value") : pr.getTextContent();
     }
 
+    /**
+     * Escapes backslashes, line breaks, and key delimiter characters so
+     * {@link java.util.Properties#load(java.io.Reader)} reads the line back unchanged.
+     *
+     * @param text  raw key or value text
+     * @param isKey {@code true} when escaping a property key, {@code false} for a value
+     * @return escaped string safe for a {@code .properties} file
+     */
     static String escape(String text, boolean isKey) {
         StringBuilder sb = new StringBuilder(text.length());
         for (int i = 0; i < text.length(); i++) {

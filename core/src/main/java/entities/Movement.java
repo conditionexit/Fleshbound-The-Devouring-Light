@@ -18,9 +18,17 @@ final class Movement {
      * Player and Enemy pass their own free(x, y) check here.
      */
     interface PositionCheck {
+        /**
+         * Returns whether the given candidate position is free of walls.
+         *
+         * @param x candidate x-coordinate in world pixels
+         * @param y candidate y-coordinate in world pixels
+         * @return {@code true} if the position is passable
+         */
         boolean isFree(float x, float y);
     }
 
+    /** Utility class; do not instantiate. */
     private Movement() {
     }
 
