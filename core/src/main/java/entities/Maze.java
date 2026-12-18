@@ -60,7 +60,7 @@ public class Maze {
     public Rectangle exitArea;           // null if the map has no exit
 
     /**
-     * Loads the map from a .properties file made by {@link TmxToProperties}.
+     * Loads the map from a {@code .properties} file.
      * If loading fails, the error is printed and {@link #isLoaded()} returns false.
      *
      * @param levelFile name of the level in the assets folder. "level1.tmx" and
