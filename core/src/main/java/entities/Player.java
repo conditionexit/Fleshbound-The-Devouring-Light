@@ -33,7 +33,7 @@ public class Player extends GameObject {
     static final float HITBOX_OFFSET_Y = 6f, HITBOX_HEIGHT = 14f;
 
     /** Starting and maximum number of player lives. */
-    public static final int MAX_LIVES = 6;
+    public static final int MAX_LIVES = 5;
 
     private static final float BOOST_MULTIPLIER = 1.8f;
     private static final float BOOST_DURATION = 5f;

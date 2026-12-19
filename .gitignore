@@ -165,3 +165,11 @@ Thumbs.db
 core/src/main/java/entities/Fruit.java
 assets/*.tiled-session
 /QA_REVIEW.md
+
+## Local docs / tooling (not part of submission)
+.serena/
+study-guides/
+CODE_SIMPLIFICATION.md
+MISSING_FEATURES.md
+final-project.pdf
+final-project-deliverable.pdf
