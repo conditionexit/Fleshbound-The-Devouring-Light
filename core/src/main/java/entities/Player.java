@@ -164,7 +164,8 @@ public class Player extends GameObject {
     }
 
     /**
-     * Restores the player's position and remaining lives from saved progress.
+     * Restores the player's position and remaining lives from saved progress,
+     * clamped to {@code [1, MAX_LIVES]}.
      *
      * @param x     saved bottom-left x-coordinate in world pixels
      * @param y     saved bottom-left y-coordinate in world pixels
@@ -173,7 +174,7 @@ public class Player extends GameObject {
     void restore(float x, float y, int lives) {
         this.x = x;
         this.y = y;
-        this.lives = lives;
+        this.lives = Math.max(1, Math.min(lives, MAX_LIVES));
     }
 
     /**
